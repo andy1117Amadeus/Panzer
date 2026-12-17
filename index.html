@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panzerfront 1944</title>
+<style>
+:root {
+  --ink: #e6e0cf; --dim: #a39d8c; --mute: #6f6a5e; --brass: #d9a94a; --brass2: #f0c869;
+  --panel: rgba(16, 17, 14, 0.72); --panel2: rgba(24, 25, 21, 0.86); --line: rgba(230, 224, 207, 0.12);
+  --blue: #5aaeff; --red: #ff5a48; --ally: #5aaeff; --foe: #ff5a48; --allyText: #9fd0ff; --foeText: #ffa093; --allyRGB: 90,174,255; --foeRGB: 255,90,72; --green: #7bd36b; --amber: #f2b03c;
+  --font: Bahnschrift, 'DIN Alternate', 'Arial Narrow', 'Segoe UI', sans-serif;
+  --mono: Consolas, 'Cascadia Mono', monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0e0c; color: var(--ink); font-family: var(--font); user-select: none; }
+canvas#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+[hidden] { display: none !important; }
+button { font-family: var(--font); cursor: pointer; }
+.k { display: inline-block; min-width: 20px; padding: 1px 5px; border: 1px solid rgba(230,224,207,.35); border-radius: 3px; font-size: 11px; text-align: center; color: var(--ink); background: rgba(255,255,255,.06); font-family: var(--font); }
+
+/* ---------------- loading ---------------- */
+#loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, #1d1f1a 0%, #0b0c0a 70%); z-index: 50; gap: 14px; }
+#loading .t { font-size: 13px; letter-spacing: .35em; color: var(--dim); text-transform: uppercase; }
+#loading .bar { width: 260px; height: 2px; background: rgba(255,255,255,.08); overflow: hidden; }
+#loading .bar i { display: block; height: 100%; width: 40%; background: var(--brass); animation: ld 1.1s infinite ease-in-out; }
+@keyframes ld { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+
+/* ---------------- hangar / menu ---------------- */
+#menu { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+#menu > * { pointer-events: auto; }
+#menu .shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(8,9,7,.92) 0%, rgba(8,9,7,.55) 24%, rgba(8,9,7,0) 42%, rgba(8,9,7,0) 58%, rgba(8,9,7,.6) 74%, rgba(8,9,7,.94) 100%); }
+#brand { position: absolute; left: 36px; top: 30px; }
+#brand h1 { margin: 0; font-weight: 700; font-size: 34px; letter-spacing: .18em; text-transform: uppercase; }
+#brand h1 b { color: var(--brass); font-weight: 700; }
+#brand p { margin: 4px 0 0; color: var(--dim); letter-spacing: .3em; font-size: 11px; text-transform: uppercase; }
+#modes { position: absolute; left: 36px; top: 120px; width: 300px; display: flex; flex-direction: column; gap: 8px; }
+.mode { text-align: left; padding: 12px 14px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-left: 3px solid transparent; transition: background .15s, border-color .15s; }
+.mode:hover { background: var(--panel2); }
+.mode.on { border-left-color: var(--brass); background: var(--panel2); }
+.mode b { display: block; font-size: 15px; letter-spacing: .12em; text-transform: uppercase; }
+.mode span { display: block; font-size: 12px; color: var(--dim); margin-top: 3px; line-height: 1.35; }
+#opts { position: absolute; left: 36px; bottom: 30px; width: 300px; display: grid; grid-template-columns: 110px 1fr; gap: 7px 10px; align-items: center; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+.seg { display: flex; border: 1px solid var(--line); }
+.seg button { flex: 1; padding: 5px 4px; background: transparent; color: var(--dim); border: 0; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: rgba(217,169,74,.18); color: var(--brass2); }
+input[type=range] { width: 100%; accent-color: var(--brass); }
+.seg[data-opt=team] button[data-v=blue].on { background: rgba(90,174,255,.2); color: #b8dcff; }
+.seg[data-opt=team] button[data-v=red].on { background: rgba(255,90,72,.2); color: #ffb4a8; }
+.card.other { opacity: .45; }
+.card.other:hover { opacity: .8; }
+#roster { position: absolute; right: 30px; top: 30px; width: 400px; bottom: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 4px; }
+#roster::-webkit-scrollbar { width: 6px; } #roster::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); }
+.nat { font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--mute); margin: 10px 0 2px; display: flex; gap: 8px; align-items: center; }
+.nat::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.card { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; background: var(--panel); border: 1px solid transparent; cursor: pointer; transition: background .12s; }
+.card:hover { background: var(--panel2); }
+.card.on { border-color: rgba(217,169,74,.55); background: var(--panel2); }
+.card .tier { font-size: 13px; color: var(--brass); font-weight: 700; text-align: center; border: 1px solid rgba(217,169,74,.4); padding: 2px 0; }
+.card .nm { font-size: 14px; letter-spacing: .04em; }
+.card .cl { font-size: 11px; color: var(--dim); letter-spacing: .1em; text-transform: uppercase; }
+.card .gun { font-size: 11px; color: var(--dim); text-align: right; }
+#specs { position: absolute; right: 30px; bottom: 30px; width: 400px; height: 256px; background: var(--panel2); border: 1px solid var(--line); padding: 14px 16px; display: grid; grid-template-columns: 1fr 120px; gap: 4px 14px; }
+#specs h2 { grid-column: 1 / 3; margin: 0; font-size: 18px; letter-spacing: .06em; font-weight: 600; }
+#specs .sub { grid-column: 1 / 3; color: var(--dim); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; }
+.stat { display: grid; grid-template-columns: 96px 1fr 70px; white-space: nowrap; gap: 8px; align-items: center; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+.stat .b { height: 4px; background: rgba(255,255,255,.07); position: relative; }
+.stat .b i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--brass); }
+.stat .v { color: var(--ink); text-align: right; font-family: var(--mono); font-size: 11px; text-transform: none; }
+#armorfig { grid-row: 3 / 9; grid-column: 2; }
+#specs .facts { grid-column: 1 / 3; font-size: 11px; color: var(--dim); line-height: 1.5; margin-top: 4px; }
+#specs .facts b { color: var(--ink); font-weight: 400; }
+#deploy { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); padding: 14px 64px; font-size: 18px; letter-spacing: .35em; text-transform: uppercase; color: #1a1408; background: linear-gradient(180deg, var(--brass2), var(--brass)); border: 0; box-shadow: 0 6px 30px rgba(217,169,74,.25); }
+#deploy:hover { filter: brightness(1.08); }
+#preview-name { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); text-align: center; pointer-events: none; }
+#preview-name .n { font-size: 28px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; text-shadow: 0 2px 20px rgba(0,0,0,.7); }
+#preview-name .s { font-size: 12px; letter-spacing: .32em; color: var(--dim); text-transform: uppercase; }
+#credits { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 10px; color: var(--mute); letter-spacing: .1em; pointer-events: none; }
+
+/* ---------------- HUD ---------------- */
+#hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+#vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.45) 100%); }
+#dmgflash { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 40%, rgba(160,20,10,.55) 100%); opacity: 0; transition: opacity .25s; }
+#aim { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#markers, #floaters, #hitdirs { position: absolute; inset: 0; }
+.mk { position: absolute; transform: translate(-50%, -100%); text-align: center; white-space: nowrap; font-size: 11px; letter-spacing: .04em; text-shadow: 0 1px 2px #000, 0 0 6px rgba(0,0,0,.8); }
+.mk .hp { width: 56px; height: 3px; margin: 2px auto 0; background: rgba(0,0,0,.55); }
+.mk .hp i { display: block; height: 100%; }
+.mk.e { color: var(--foeText); } .mk.e .hp i { background: var(--foe); }
+.mk.a { color: var(--allyText); } .mk.a .hp i { background: var(--ally); }
+.mk .ic { font-size: 10px; opacity: .9; }
+.flt { position: absolute; transform: translate(-50%, -50%); font-weight: 700; font-size: 15px; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+#top { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; }
+.tk { width: 210px; height: 22px; background: rgba(0,0,0,.45); position: relative; border: 1px solid rgba(255,255,255,.08); }
+.tk i { position: absolute; top: 0; bottom: 0; }
+.tk span { position: absolute; top: 3px; font-size: 13px; font-family: var(--mono); text-shadow: 0 1px 2px #000; }
+#tkA i { right: 0; background: linear-gradient(90deg, rgba(var(--allyRGB),.25), rgba(var(--allyRGB),.75)); } #tkA span { right: 6px; }
+#tkB i { left: 0; background: linear-gradient(270deg, rgba(var(--foeRGB),.25), rgba(var(--foeRGB),.75)); } #tkB span { left: 6px; }
+#pts { display: flex; gap: 8px; }
+.pt { width: 34px; height: 34px; position: relative; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; }
+.pt svg { position: absolute; inset: 0; }
+#timer { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); font-family: var(--mono); font-size: 12px; color: var(--dim); }
+#wavebox { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); text-align: center; text-shadow: 0 1px 3px #000; }
+#wavebox .w { font-size: 20px; letter-spacing: .25em; text-transform: uppercase; }
+#wavebox .s { font-size: 12px; color: var(--dim); letter-spacing: .15em; }
+#killfeed { position: absolute; top: 12px; right: 14px; display: flex; flex-direction: column; gap: 3px; align-items: flex-end; font-size: 12px; }
+#killfeed div { background: rgba(0,0,0,.45); padding: 3px 8px; border-left: 2px solid var(--line); animation: fin .2s; }
+@keyframes fin { from { opacity: 0; transform: translateX(10px); } }
+.cb { color: var(--allyText); } .cr { color: var(--foeText); } .cy { color: var(--brass2); }
+#ribbons { position: absolute; left: 50%; top: 61%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.rb { padding: 4px 18px; font-size: 15px; letter-spacing: .22em; text-transform: uppercase; text-shadow: 0 1px 3px #000; background: linear-gradient(90deg, transparent, rgba(0,0,0,.55), transparent); animation: rbin .18s ease-out; white-space: nowrap; }
+@keyframes rbin { from { transform: scale(1.25); opacity: 0; } }
+.rb.pen { color: var(--green); } .rb.bad { color: #ff8a7a; } .rb.ric { color: #ffe08a; } .rb.kill { color: var(--brass2); font-size: 19px; } .rb.info { color: var(--ink); font-size: 13px; } .rb.warn { color: var(--amber); font-size: 13px; }
+#msgs { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); text-align: center; }
+#msgs .big { font-size: 30px; letter-spacing: .3em; text-transform: uppercase; text-shadow: 0 2px 10px #000; }
+#msgs .small { font-size: 13px; letter-spacing: .2em; color: var(--dim); text-transform: uppercase; margin-top: 4px; }
+#panel { position: absolute; left: 14px; bottom: 14px; width: 300px; background: var(--panel); border: 1px solid var(--line); padding: 10px 12px; }
+#panel .nm { display: flex; justify-content: space-between; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+#panel .nm span { color: var(--dim); font-size: 11px; }
+#hpbar { height: 8px; background: rgba(255,255,255,.07); margin: 6px 0 4px; position: relative; }
+#hpbar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #6fb15f, #8fd17a); transition: width .2s; }
+#hptext { font-family: var(--mono); font-size: 12px; display: flex; justify-content: space-between; color: var(--dim); }
+#hptext b { color: var(--ink); font-weight: 400; }
+#schema { width: 100%; height: 108px; margin-top: 4px; }
+#drive { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; color: var(--dim); margin-top: 2px; }
+#drive b { color: var(--ink); font-weight: 400; font-size: 16px; }
+#thr { display: flex; gap: 3px; margin-top: 6px; align-items: center; font-size: 10px; letter-spacing: .12em; color: var(--dim); }
+#thr i { flex: 1; height: 6px; background: rgba(255,255,255,.07); }
+#thr i.on { background: var(--brass); } #thr i.rev.on { background: #e8a23a; } #thr i.stop.on { background: rgba(230,224,207,.6); }
+#thr span { min-width: 46px; text-align: right; color: var(--ink); }
+#ammo { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 6px; align-items: flex-end; }
+.am { width: 112px; padding: 6px 8px; background: var(--panel); border: 1px solid var(--line); position: relative; }
+.am.on { border-color: rgba(217,169,74,.7); background: var(--panel2); }
+.am.loaded::after { content: 'LOADED'; position: absolute; top: -15px; left: 0; font-size: 9px; letter-spacing: .2em; color: var(--brass2); }
+.am .top { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); }
+.am .nm2 { font-size: 13px; margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.am .cnt { font-family: var(--mono); font-size: 18px; }
+.am .pn { font-size: 10px; color: var(--dim); }
+.am .sw { position: absolute; left: 0; bottom: 0; height: 2px; }
+.cons { width: 56px; height: 56px; background: var(--panel); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 10px; color: var(--dim); position: relative; letter-spacing: .06em; }
+.cons b { font-size: 15px; color: var(--ink); font-weight: 400; }
+.cons .cd { position: absolute; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 14px; color: var(--ink); }
+.cons.off { opacity: .4; }
+#mapbox { position: absolute; right: 14px; bottom: 14px; width: 260px; height: 260px; background: #111; border: 1px solid var(--line); }
+#minimap { width: 100%; height: 100%; display: block; }
+#bigmap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); }
+#bigmapc { width: min(84vh, 84vw); height: min(84vh, 84vw); border: 1px solid var(--line); }
+#help { position: absolute; left: 14px; top: 14px; background: var(--panel); border: 1px solid var(--line); padding: 10px 14px; font-size: 12px; line-height: 1.75; color: var(--dim); }
+#help b { color: var(--ink); font-weight: 400; }
+#sight { position: absolute; inset: 0; }
+#sight .mask { position: absolute; inset: 0; }
+#sight svg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+#sight .zoom { position: absolute; left: 50%; top: calc(50% + 34vh); transform: translateX(-50%); font-family: var(--mono); font-size: 12px; color: rgba(20,20,15,.9); background: rgba(230,224,207,.55); padding: 1px 8px; }
+#rangeTxt { position: absolute; font-family: var(--mono); font-size: 12px; text-shadow: 0 1px 2px #000; }
+#penTxt { position: absolute; font-family: var(--mono); font-size: 11px; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+#scoreboard { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--panel2); border: 1px solid var(--line); padding: 14px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; min-width: 760px; }
+table.sb { border-collapse: collapse; width: 100%; font-size: 12px; }
+table.sb th { text-align: left; color: var(--dim); font-weight: 400; letter-spacing: .1em; text-transform: uppercase; font-size: 10px; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+table.sb td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,.04); }
+table.sb tr.me td { color: var(--brass2); }
+table.sb tr.dead td { opacity: .45; }
+td.n { font-family: var(--mono); text-align: right; }
+
+/* ---------------- overlays ---------------- */
+.overlay { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(6,7,5,.62); }
+.box { background: var(--panel2); border: 1px solid var(--line); padding: 22px 26px; min-width: 360px; max-width: 900px; }
+.box h2 { margin: 0 0 4px; font-size: 22px; letter-spacing: .2em; text-transform: uppercase; font-weight: 600; }
+.box .sub { color: var(--dim); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 16px; }
+.btn { padding: 10px 18px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--ink); font-size: 13px; letter-spacing: .18em; text-transform: uppercase; }
+.btn:hover { background: rgba(255,255,255,.09); }
+.btn.pri { background: linear-gradient(180deg, var(--brass2), var(--brass)); color: #1a1408; border: 0; }
+.btn:disabled { opacity: .4; cursor: default; }
+.row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+#rspSites { display: flex; gap: 6px; align-items: stretch; margin-bottom: 12px; flex-wrap: wrap; }
+#rspSites .lbl { font-size: 10px; letter-spacing: .2em; color: var(--dim); text-transform: uppercase; align-self: center; margin-right: 6px; }
+.site { display: flex; flex-direction: column; align-items: flex-start; padding: 7px 12px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); border-left: 3px solid transparent; min-width: 130px; }
+.site b { font-weight: 400; font-size: 13px; } .site span { font-size: 10px; letter-spacing: .12em; color: var(--dim); text-transform: uppercase; }
+.site.on { border-left-color: var(--ally); background: rgba(var(--allyRGB),.12); } .site:disabled { opacity: .35; cursor: default; }
+#diffDesc { grid-column: 1 / 3; font-size: 11px; color: var(--dim); text-transform: none; letter-spacing: .02em; line-height: 1.4; margin: -2px 0 4px; }
+#mapCard { position: absolute; left: 36px; top: 386px; width: 300px; display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: center; padding: 8px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); text-align: left; }
+#mapCard:hover { background: var(--panel2); border-color: rgba(217,169,74,.5); }
+#mapCard canvas { width: 96px; height: 96px; display: block; }
+#mapCard .mc { display: flex; flex-direction: column; gap: 3px; }
+#mapCard .lbl { font-size: 10px; letter-spacing: .2em; color: var(--brass); text-transform: uppercase; }
+#mapCard b { font-size: 17px; font-weight: 600; letter-spacing: .06em; }
+#mapCard #mapSub { font-size: 11px; color: var(--dim); letter-spacing: .06em; }
+#atlasGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.atl { background: var(--panel); border: 1px solid var(--line); padding: 10px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; color: var(--ink); text-align: left; }
+.atl:hover { background: rgba(255,255,255,.05); } .atl.on { border-color: var(--brass); box-shadow: 0 0 0 1px var(--brass) inset; }
+.atl canvas { width: 100%; aspect-ratio: 1; display: block; }
+.atl b { font-size: 18px; letter-spacing: .06em; font-weight: 600; } .atl .pl { font-size: 11px; color: var(--brass2); letter-spacing: .12em; text-transform: uppercase; }
+.atl .ds { font-size: 12px; color: var(--dim); line-height: 1.45; } .atl .tg { display: flex; gap: 4px; flex-wrap: wrap; } .atl .tg span { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; padding: 2px 6px; border: 1px solid var(--line); color: var(--dim); }
+#rspList { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-height: 50vh; overflow-y: auto; }
+#rangePanel { position: absolute; left: 14px; top: 64px; width: 250px; background: var(--panel2); border: 1px solid var(--line); padding: 12px; pointer-events: auto; font-size: 12px; z-index: 12; }
+#rangePanel h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; font-weight: 600; color: var(--brass2); }
+#rangePanel label { display: block; color: var(--dim); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; margin: 8px 0 3px; }
+#rangePanel select { width: 100%; background: #1b1c18; color: var(--ink); border: 1px solid var(--line); padding: 4px; font-family: var(--font); }
+#rangeLog { margin-top: 8px; font-family: var(--mono); font-size: 11px; color: var(--dim); line-height: 1.5; max-height: 160px; overflow: hidden; }
+#clickToPlay { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); padding: 10px 20px; background: rgba(0,0,0,.6); border: 1px solid var(--line); letter-spacing: .2em; font-size: 13px; text-transform: uppercase; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="loading"><div class="t" id="loadingText">Preparing the battlefield</div><div class="bar"><i></i></div></div>
+
+<!-- ============ HANGAR ============ -->
+<div id="menu" hidden>
+  <div class="shade"></div>
+  <div id="brand"><h1>Panzer<b>front</b></h1><p>Armoured warfare · 1943 – 1945</p></div>
+  <div id="modes">
+    <button class="mode on" data-mode="frontline"><b>Frontline</b><span>Team battle for three villages. Hold more points than the enemy to drain their tickets. Respawn and switch tanks.</span></button>
+    <button class="mode" data-mode="survival"><b>Last Stand</b><span>Hold St. Kilian alone against escalating waves. Repair and rearm at the church between attacks.</span></button>
+    <button class="mode" data-mode="range"><b>Proving Ground</b><span>Spawn any vehicle at any range and angle. Study armour, penetration and ballistics.</span></button>
+  </div>
+  <div id="opts">
+    <span>Fight for</span><div class="seg" data-opt="team"><button data-v="blue" class="on">Blue</button><button data-v="red">Red</button></div>
+    <span>Teams</span><div class="seg" data-opt="size"><button data-v="5">5v5</button><button data-v="7" class="on">7v7</button><button data-v="10">10v10</button></div>
+    <span>Difficulty</span><div class="seg" data-opt="difficulty"><button data-v="recruit">Recruit</button><button data-v="regular" class="on">Regular</button><button data-v="veteran">Veteran</button></div>
+    <div id="diffDesc"></div>
+    <span>Driving</span><div class="seg" data-opt="drive"><button data-v="cruise" class="on">Cruise (W/S steps)</button><button data-v="hold">Hold W</button></div>
+    <span>Sides</span><div class="seg" data-opt="sides"><button data-v="historical" class="on">Historic</button><button data-v="mixed">Mixed</button></div>
+    <span>Weather</span><div class="seg" data-opt="time"><button data-v="auto" class="on">Map</button><button data-v="day">Day</button><button data-v="dusk">Dusk</button><button data-v="overcast">Overcast</button></div>
+    <span>Graphics</span><div class="seg" data-opt="quality"><button data-v="low">Low</button><button data-v="med">Med</button><button data-v="high" class="on">High</button></div>
+    <span>Mouse</span><input type="range" id="sens" min="0.3" max="2.5" step="0.05" value="1">
+    <span>Volume</span><input type="range" id="vol" min="0" max="1" step="0.05" value="0.7">
+  </div>
+  <button id="mapCard"><canvas id="mapThumb" width="220" height="220"></canvas><div class="mc"><span class="lbl">Battlefield · open atlas</span><b id="mapName"></b><span id="mapSub"></span></div></button>
+  <div id="preview-name"><div class="n" id="pvName"></div><div class="s" id="pvSub"></div></div>
+  <div id="roster"></div>
+  <div id="specs"></div>
+  <button id="deploy">Deploy</button>
+  <div id="credits">All vehicles modelled procedurally from published dimensions · Three.js r128</div>
+</div>
+
+<!-- ============ HUD ============ -->
+<div id="hud" hidden>
+  <div id="vignette"></div>
+  <div id="sight" hidden><div class="mask" id="sightMask"></div><svg id="sightSvg"></svg><div class="zoom" id="sightZoom"></div></div>
+  <div id="markers"></div>
+  <div id="floaters"></div>
+  <svg id="aim"></svg>
+  <div id="rangeTxt"></div><div id="penTxt"></div>
+  <div id="hitdirs"></div>
+  <div id="top"><div class="tk" id="tkA"><i></i><span></span></div><div id="pts"></div><div class="tk" id="tkB"><i></i><span></span></div></div>
+  <div id="timer"></div>
+  <div id="wavebox" hidden><div class="w" id="waveTitle"></div><div class="s" id="waveSub"></div></div>
+  <div id="killfeed"></div>
+  <div id="msgs"></div>
+  <div id="ribbons"></div>
+  <div id="panel">
+    <div class="nm"><b id="pName"></b><span id="pCls"></span></div>
+    <div id="hpbar"><i></i></div>
+    <div id="hptext"><span>HULL <b id="hpNum"></b></span><span id="fireTxt"></span></div>
+    <svg id="schema" viewBox="0 0 280 108"></svg>
+    <div id="drive"><span><b id="spd">0</b> km/h</span><span id="gear">N</span><span id="dirTxt"></span></div>
+    <div id="thr"></div>
+  </div>
+  <div id="ammo"></div>
+  <div id="mapbox"><canvas id="minimap" width="520" height="520"></canvas></div>
+  <div id="help" hidden></div>
+  <div id="bigmap" hidden><canvas id="bigmapc" width="1000" height="1000"></canvas></div>
+  <div id="scoreboard" hidden></div>
+  <div id="dmgflash"></div>
+  <div id="clickToPlay" hidden>Click to take command</div>
+</div>
+<div id="rangePanel" hidden>
+  <h3>Range Officer</h3>
+  <label>Target vehicle</label><select id="rgTank"></select>
+  <label>Distance</label><select id="rgDist"><option>100</option><option>250</option><option selected>500</option><option>750</option><option>1000</option><option>1500</option></select>
+  <label>Target facing (hull angle)</label><select id="rgAng"><option value="0">0° — head on</option><option value="20">20°</option><option value="35">35° — angled</option><option value="60">60°</option><option value="90">90° — broadside</option><option value="180">180° — rear</option></select>
+  <label>Turret</label><select id="rgTur"><option value="0">Facing you</option><option value="45">45°</option><option value="90">Sideways</option></select>
+  <div class="row" style="margin-top:10px"><button class="btn pri" id="rgSpawn">Place target</button><button class="btn" id="rgClear">Clear</button></div>
+  <label><input type="checkbox" id="rgInf" checked> Unlimited ammo</label>
+  <label><input type="checkbox" id="rgFast" checked> Fast reload</label>
+  <label><input type="checkbox" id="rgMove"> Target drives</label>
+  <div id="rangeLog"></div>
+</div>
+
+<!-- ============ OVERLAYS ============ -->
+<div class="overlay" id="atlas" hidden><div class="box" style="max-width:1180px"><h2>Atlas</h2><div class="sub">Choose a battlefield</div><div id="atlasGrid"></div><div class="row"><button class="btn pri" id="atlasClose">Done</button></div></div></div>
+<div class="overlay" id="pause" hidden><div class="box"><h2>Paused</h2><div class="sub" id="pauseSub">Battle in progress</div>
+  <div id="pauseHelp" style="font-size:12px;color:var(--dim);line-height:1.8"></div>
+  <div class="row"><button class="btn pri" id="btnResume">Resume</button><button class="btn" id="btnHangar">Return to hangar</button></div></div></div>
+<div class="overlay" id="respawn" hidden><div class="box" style="width:860px"><h2 id="rspTitle">Vehicle lost</h2><div class="sub" id="rspSub"></div><div id="rspSites"></div><div id="rspList"></div>
+  <div class="row"><button class="btn pri" id="btnDeploy2">Deploy</button><button class="btn" id="btnHangar2">Leave battle</button></div></div></div>
+<div class="overlay" id="results" hidden><div class="box" style="width:900px"><h2 id="resTitle"></h2><div class="sub" id="resSub"></div><div id="resBody"></div>
+  <div class="row"><button class="btn pri" id="btnAgain">Battle again</button><button class="btn" id="btnHangar3">Hangar</button></div></div></div>
+
+<script>
+window.__errors = [];
+window.addEventListener('error', e => { window.__errors.push(String(e.message) + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno); const L = document.getElementById('loadingText'); if (L) L.textContent = 'Error: ' + e.message; });
+</script>
+<script src="vendor/three.min.js"></script>
+<script>if (!window.THREE) document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');</script>
+<!--SRC-->
+<script src="src/util.js"></script>
+<script src="src/data.js"></script>
+<script src="src/textures.js"></script>
+<script src="src/tankmodel.js"></script>
+<script src="src/maps.js"></script>
+<script src="src/props_data.js"></script>
+<script src="src/props.js"></script>
+<script src="src/world.js"></script>
+<script src="src/fx.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/combat.js"></script>
+<script src="src/tank.js"></script>
+<script src="src/ai.js"></script>
+<script src="src/hud.js"></script>
+<script src="src/game.js"></script>
+<!--/SRC-->
+</body>
+</html>

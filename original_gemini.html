@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PANZER IV // ADVANCED FIRE CONTROL & BALLISTICS</title>
+    <style>
+        :root {
+            --hud-color: #00ff66;
+            --hud-warn: #ffcc00;
+            --hud-danger: #ff3333;
+            --hud-bg: rgba(0, 18, 8, 0.8);
+            --hud-border: 1px solid #00ff66;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #030803;
+            font-family: 'Courier New', Courier, monospace;
+            color: var(--hud-color);
+            user-select: none;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        .scanlines {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+            background-size: 100% 4px;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        /* Sniper Scope Overlay (Zf. 3x8) */
+        #sniper-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: radial-gradient(circle, transparent 34%, rgba(0, 5, 2, 0.96) 38%);
+            z-index: 2;
+            pointer-events: none;
+            display: none;
+        }
+        .stadia-lines {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 500px; height: 500px;
+        }
+        .stadia-h {
+            position: absolute; top: 50%; left: 10%; width: 80%; height: 1px;
+            background: rgba(0, 255, 102, 0.5);
+        }
+        .stadia-v {
+            position: absolute; left: 50%; top: 50%; width: 1px; height: 40%;
+            background: rgba(0, 255, 102, 0.5);
+        }
+        .drop-tick {
+            position: absolute; left: 50%; transform: translateX(-50%);
+            height: 1px; background: var(--hud-color);
+            font-size: 9px; color: var(--hud-color);
+            padding-left: 25px; line-height: 0;
+        }
+
+        /* HUD Layout */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 3;
+            pointer-events: none;
+            display: grid;
+            grid-template-columns: 315px 1fr 315px;
+            grid-template-rows: 58px 1fr 85px;
+            padding: 14px;
+            box-sizing: border-box;
+            gap: 12px;
+        }
+
+        .panel {
+            background: var(--hud-bg);
+            border: var(--hud-border);
+            padding: 11px;
+            pointer-events: auto;
+            box-shadow: 0 0 15px rgba(0, 255, 102, 0.12) inset;
+            backdrop-filter: blur(2px);
+        }
+
+        .header {
+            grid-column: 1 / 4;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 1.15rem;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        .left-panel {
+            grid-column: 1 / 2;
+            grid-row: 2 / 3;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .right-panel {
+            grid-column: 3 / 4;
+            grid-row: 2 / 3;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .footer {
+            grid-column: 1 / 4;
+            grid-row: 3 / 4;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            font-size: 0.85rem;
+        }
+
+        h3 {
+            margin: 0 0 6px 0;
+            border-bottom: var(--hud-border);
+            padding-bottom: 3px;
+            font-size: 0.9rem;
+            letter-spacing: 1px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 0.8rem;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 9px;
+            border: var(--hud-border);
+            margin-bottom: 7px;
+            background: rgba(0, 40, 15, 0.5);
+        }
+
+        .progress-fill {
+            height: 100%;
+            background-color: var(--hud-color);
+            width: 100%;
+            transition: width 0.15s, background-color 0.2s;
+        }
+
+        button {
+            background: rgba(0, 40, 15, 0.6);
+            border: var(--hud-border);
+            color: var(--hud-color);
+            padding: 7px 9px;
+            font-family: inherit;
+            font-size: 0.76rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.15s;
+            text-transform: uppercase;
+        }
+
+        button:hover {
+            background: var(--hud-color);
+            color: #000;
+            box-shadow: 0 0 12px var(--hud-color);
+        }
+
+        /* Commander Crosshair, Gun Reticle & Lead Indicator */
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 120px;
+            height: 120px;
+            border: 1px dashed rgba(0, 255, 102, 0.45);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 2;
+        }
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(0, 255, 102, 0.5);
+        }
+        #crosshair::before { top: 50%; left: -14px; right: -14px; height: 1px; }
+        #crosshair::after { left: 50%; top: -14px; bottom: -14px; width: 1px; }
+
+        #gun-reticle {
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            border: 2px solid var(--hud-color);
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 2;
+            transition: border-color 0.08s;
+        }
+        #gun-reticle::after {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 4px; height: 4px;
+            background: var(--hud-color);
+            transform: translate(-50%, -50%);
+        }
+
+        #lead-reticle {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            border: 1px dashed var(--hud-warn);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 2;
+            display: none;
+        }
+        #lead-reticle::after {
+            content: 'LEAD';
+            position: absolute;
+            top: -14px; left: 50%;
+            transform: translateX(-50%);
+            font-size: 9px;
+            color: var(--hud-warn);
+        }
+
+        /* Floating 3D Combat Text */
+        #floating-container {
+            position: absolute;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none;
+            z-index: 3;
+            overflow: hidden;
+        }
+        .float-tag {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            font-weight: bold;
+            font-size: 0.85rem;
+            text-shadow: 0 0 4px #000, 0 0 8px #000;
+            white-space: nowrap;
+            transition: opacity 0.2s;
+        }
+
+        #radar-canvas {
+            width: 100%;
+            height: 155px;
+            background: #020d04;
+            border: 1px solid rgba(0, 255, 102, 0.4);
+            display: block;
+        }
+
+        #log {
+            font-size: 0.72rem;
+            height: 100px;
+            overflow-y: hidden;
+            display: flex;
+            flex-direction: column-reverse;
+            border-top: 1px dashed rgba(0, 255, 102, 0.3);
+            padding-top: 5px;
+            line-height: 1.32;
+        }
+
+        .key-badge {
+            display: inline-block;
+            border: 1px solid var(--hud-color);
+            padding: 0px 4px;
+            font-size: 0.72rem;
+            background: rgba(0, 255, 102, 0.15);
+            margin-left: 2px;
+        }
+
+        .ammo-box {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+        .ammo-card {
+            flex: 1;
+            border: 1px solid rgba(0, 255, 102, 0.35);
+            padding: 5px;
+            text-align: center;
+            font-size: 0.75rem;
+        }
+        .ammo-card.active {
+            border-color: var(--hud-color);
+            background: rgba(0, 255, 102, 0.22);
+            box-shadow: 0 0 10px rgba(0, 255, 102, 0.3) inset;
+        }
+
+        #damage-flash {
+            position: absolute;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(255, 0, 0, 0.35);
+            z-index: 4;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+    <div class="scanlines"></div>
+    <div id="damage-flash"></div>
+    <div id="floating-container"></div>
+
+    <!-- Sniper Scope Overlay -->
+    <div id="sniper-overlay">
+        <div class="stadia-lines">
+            <div class="stadia-h"></div>
+            <div class="stadia-v"></div>
+            <div class="drop-tick" style="top: 56%; width: 24px;">400m</div>
+            <div class="drop-tick" style="top: 62%; width: 18px;">800m</div>
+            <div class="drop-tick" style="top: 68%; width: 12px;">1200m</div>
+        </div>
+    </div>
+
+    <!-- Center Aiming Reticles -->
+    <div id="crosshair"></div>
+    <div id="gun-reticle"></div>
+    <div id="lead-reticle"></div>
+
+    <div id="hud">
+        <!-- HEADER -->
+        <div class="panel header">
+            <div>PZ.KPFW. IV // TZf 5f FIRE CONTROL</div>
+            <div id="wave-indicator">WAVE 1 // COMBAT COURSE</div>
+            <div>SCORE: <span id="score-val">0</span></div>
+        </div>
+
+        <!-- LEFT TELEMETRY -->
+        <div class="panel left-panel">
+            <div>
+                <h3>CHASSIS &WEAPON STATUS</h3>
+                <div class="stat-row"><span>HULL INTEGRITY</span><span id="hull-hp-text">100%</span></div>
+                <div class="progress-bar"><div class="progress-fill" id="hull-hp-bar"></div></div>
+
+                <div class="stat-row"><span>7.5cm KwK 40 BREECH</span><span id="reload-text">READY</span></div>
+                <div class="progress-bar"><div class="progress-fill" id="reload-bar"></div></div>
+            </div>
+
+            <div>
+                <h3>ORDNANCE SELECTION [1 / 2]</h3>
+                <div class="ammo-box">
+                    <div class="ammo-card active" id="card-ap">
+                        <div><strong>[1] Pzgr. 39</strong></div>
+                        <div>APCBC (Pen: 110mm)</div>
+                        <div id="ammo-ap" style="font-size:1rem; margin-top:2px;">35</div>
+                    </div>
+                    <div class="ammo-card" id="card-he">
+                        <div><strong>[2] Sprgr. 34</strong></div>
+                        <div>HE-FRAG (Blast)</div>
+                        <div id="ammo-he" style="font-size:1rem; margin-top:2px;">20</div>
+                    </div>
+                </div>
+                <div class="stat-row"><span>COAXIAL MG34 [HOLD F]:</span><span id="mg-ammo">2,400</span></div>
+                <div class="stat-row"><span>SMOKE GRENADES [G]:</span><span id="smoke-status">READY (3)</span></div>
+            </div>
+
+            <div>
+                <h3>BALLISTIC COMPUTER</h3>
+                <div class="stat-row"><span>LASER RANGEFINDER:</span><span id="range-val">--- M</span></div>
+                <div class="stat-row"><span>GUN ELEVATION:</span><span id="elev-val">+0.0°</span></div>
+                <div class="stat-row"><span>PENETRATION PROB:</span><span id="pen-prob">---</span></div>
+                <div class="stat-row"><span>SPEED / RPM:</span><span id="speed-val">0 KM/H (850)</span></div>
+            </div>
+
+            <div style="flex-grow:1; display:flex; flex-direction:column; justify-content:flex-end;">
+                <h3>TACTICAL LOG</h3>
+                <div id="log">
+                    <div>> True 3D ballistic computer online.</div>
+                    <div>> Angle hull (~35°) to bounce enemy shells!</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT RADAR & CONTROLS -->
+        <div class="panel right-panel">
+            <div>
+                <h3>TACTICAL RADAR (260m)</h3>
+                <canvas id="radar-canvas" width="290" height="155"></canvas>
+                <div class="stat-row" style="margin-top:4px;">
+                    <span>ACTIVE HOSTILES:</span><span id="enemy-count">0</span>
+                </div>
+            </div>
+
+            <div>
+                <h3>SIMULATION OVERRIDES</h3>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px;">
+                    <button id="btn-ai">ENEMY FIRE: ON</button>
+                    <button id="btn-spawn">SPAWN HOSTILE</button>
+                    <button id="btn-nvg">THERMAL / NVG</button>
+                    <button id="btn-wire">WIREFRAME</button>
+                    <button id="btn-repair" style="grid-column: 1 / 3;">FIELD REPAIR & REARM [R]</button>
+                </div>
+            </div>
+
+            <div style="margin-top: auto;">
+                <h3>FIRE CONTROL MANUAL</h3>
+                <div class="stat-row"><span>DRIVE / ANGLE HULL</span><span><span class="key-badge">W</span><span class="key-badge">A</span><span class="key-badge">S</span><span class="key-badge">D</span></span></div>
+                <div class="stat-row"><span>SNIPER OPTICS (3.5x)</span><span><span class="key-badge">SHIFT</span> / <span class="key-badge">RMB</span></span></div>
+                <div class="stat-row"><span>TURRET LOCK (LOOK)</span><span><span class="key-badge">HOLD C</span></span></div>
+                <div class="stat-row"><span>COAX MG / SMOKE</span><span><span class="key-badge">F</span> / <span class="key-badge">G</span></span></div>
+                <div class="stat-row"><span>AMMO AP / HE</span><span><span class="key-badge">1</span> / <span class="key-badge">2</span></span></div>
+            </div>
+        </div>
+
+        <!-- FOOTER -->
+        <div class="panel footer">
+            <div>HULL / TURRET: <span id="angles-val">000° / 000°</span></div>
+            <div>OPTICS MODE: <span id="optics-val">COMMANDER 1.0x</span></div>
+            <div>STABILIZER: <span style="color:#00ff66;">2-AXIS GYRO ACTIVE</span></div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. SCENE & RENDERER SETUP ---
+        const container = document.getElementById('canvas-container');
+        const floatingContainer = document.getElementById('floating-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x040a04, 0.0065);
+
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 600);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+        renderer.setClearColor(0x040a04);
+        container.appendChild(renderer.domElement);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0x304530, 1.4);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xdfffdf, 1.5);
+        dirLight.position.set(70, 110, 50);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        const d = 140;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        scene.add(dirLight);
+
+        // Ground & Tactical Grid
+        const groundGeo = new THREE.PlaneGeometry(340, 340);
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x091409, roughness: 0.95 });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        const gridHelper = new THREE.GridHelper(340, 136, 0x00ff66, 0x003311);
+        gridHelper.position.y = 0.02;
+        scene.add(gridHelper);
+
+        // Array of meshes for True 3D Raycast Aiming
+        const aimableMeshes = [ground];
+
+        // --- 2. SHARED MATERIALS & TANK FACTORY ---
+        const globalEdgeMat = new THREE.LineBasicMaterial({ color: 0x00ff66, transparent: true, opacity: 0.35 });
+        const enemyEdgeMat = new THREE.LineBasicMaterial({ color: 0xff4422, transparent: true, opacity: 0.45 });
+        const darkMat = new THREE.MeshStandardMaterial({ color: 0x181a18, roughness: 0.9 });
+
+        function addMeshPart(geo, mat, edgeMaterial, x, y, z, parent, registerAimable = false) {
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            const edges = new THREE.EdgesGeometry(geo);
+            mesh.add(new THREE.LineSegments(edges, edgeMaterial));
+            parent.add(mesh);
+            if (registerAimable) aimableMeshes.push(mesh);
+            return mesh;
+        }
+
+        function createPanzerModel(isEnemy = false) {
+            const root = new THREE.Group();
+            const hullGroup = new THREE.Group();
+            root.add(hullGroup);
+
+            const armorMat = new THREE.MeshStandardMaterial({
+                color: isEnemy ? 0x523b35 : 0x3b483b,
+                roughness: 0.7,
+                metalness: 0.25
+            });
+            const eMat = isEnemy ? enemyEdgeMat : globalEdgeMat;
+
+            // Lower & Upper Hull
+            addMeshPart(new THREE.BoxGeometry(2.8, 0.7, 5.4), armorMat, eMat, 0, 0.75, 0, hullGroup, isEnemy);
+            addMeshPart(new THREE.BoxGeometry(2.6, 0.55, 4.4), armorMat, eMat, 0, 1.35, -0.1, hullGroup, isEnemy);
+
+            // Front Glacis
+            const glacis = addMeshPart(new THREE.BoxGeometry(2.58, 0.5, 0.9), armorMat, eMat, 0, 1.2, 2.2, hullGroup, isEnemy);
+            glacis.rotation.x = Math.PI / 7;
+
+            // Side Skirts (Schürzen)
+            addMeshPart(new THREE.BoxGeometry(0.06, 0.65, 4.0), armorMat, eMat, 1.65, 1.2, -0.1, hullGroup, isEnemy);
+            addMeshPart(new THREE.BoxGeometry(0.06, 0.65, 4.0), armorMat, eMat, -1.65, 1.2, -0.1, hullGroup, isEnemy);
+
+            // Tracks
+            addMeshPart(new THREE.BoxGeometry(0.55, 0.95, 5.8), darkMat, eMat, 1.3, 0.5, 0, hullGroup, isEnemy);
+            addMeshPart(new THREE.BoxGeometry(0.55, 0.95, 5.8), darkMat, eMat, -1.3, 0.5, 0, hullGroup, isEnemy);
+
+            // Road Wheels
+            const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.6, 12);
+            wheelGeo.rotateZ(Math.PI / 2);
+            const wheels = [];
+            for (let i = 0; i < 6; i++) {
+                const zPos = -2.1 + (i * 0.84);
+                wheels.push(addMeshPart(wheelGeo, darkMat, eMat, 1.32, 0.35, zPos, hullGroup));
+                wheels.push(addMeshPart(wheelGeo, darkMat, eMat, -1.32, 0.35, zPos, hullGroup));
+            }
+
+            // Turret
+            const turretGroup = new THREE.Group();
+            turretGroup.position.set(0, 1.62, -0.1);
+            hullGroup.add(turretGroup);
+
+            addMeshPart(new THREE.BoxGeometry(1.9, 0.75, 2.2), armorMat, eMat, 0, 0.37, 0, turretGroup, isEnemy);
+            addMeshPart(new THREE.CylinderGeometry(0.35, 0.35, 0.3, 10), armorMat, eMat, -0.35, 0.85, -0.45, turretGroup, isEnemy);
+
+            // Turret Skirts
+            addMeshPart(new THREE.BoxGeometry(0.05, 0.65, 2.4), armorMat, eMat, 1.15, 0.37, -0.1, turretGroup, isEnemy);
+            addMeshPart(new THREE.BoxGeometry(0.05, 0.65, 2.4), armorMat, eMat, -1.15, 0.37, -0.1, turretGroup, isEnemy);
+            addMeshPart(new THREE.BoxGeometry(2.3, 0.65, 0.05), armorMat, eMat, 0, 0.37, -1.3, turretGroup, isEnemy);
+
+            // Gun & Mantlet (2-Axis Pitch & Recoil)
+            const gunGroup = new THREE.Group();
+            gunGroup.position.set(0, 0.37, 1.1);
+            turretGroup.add(gunGroup);
+
+            addMeshPart(new THREE.BoxGeometry(1.1, 0.5, 0.45), armorMat, eMat, 0, 0, 0.1, gunGroup, isEnemy);
+
+            const barrelGroup = new THREE.Group();
+            gunGroup.add(barrelGroup);
+
+            const barrelGeo = new THREE.CylinderGeometry(0.09, 0.12, 3.6, 12);
+            barrelGeo.rotateX(Math.PI / 2);
+            addMeshPart(barrelGeo, armorMat, eMat, 0, 0, 1.9, barrelGroup);
+
+            const muzzleGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.45, 12);
+            muzzleGeo.rotateX(Math.PI / 2);
+            const muzzleMesh = addMeshPart(muzzleGeo, darkMat, eMat, 0, 0, 3.7, barrelGroup);
+
+            return { root, hullGroup, turretGroup, gunGroup, barrelGroup, muzzleMesh, wheels, armorMat };
+        }
+
+        // --- 3. PROVING GROUNDS OBSTACLES &REPAIR DEPOT ---
+        const obstacles = [];
+        const obsMat = new THREE.MeshStandardMaterial({ color: 0x222b22, roughness: 0.85 });
+
+        function createEnvironment() {
+            const layout = [
+                { x: 28, z: 28, w: 9, h: 3.8, d: 9 },
+                { x: -32, z: 22, w: 14, h: 3.2, d: 4 },
+                { x: 0, z: 48, w: 16, h: 2.2, d: 3 }, // Hull-down low wall
+                { x: -38, z: -32, w: 8, h: 4, d: 8 },
+                { x: 42, z: -28, w: 4, h: 3.5, d: 15 },
+                { x: 18, z: -55, w: 11, h: 3.5, d: 6 },
+                { x: -24, z: 72, w: 9, h: 3.5, d: 9 },
+                { x: 65, z: 35, w: 9, h: 4, d: 9 }
+            ];
+            layout.forEach(o => {
+                const geo = new THREE.BoxGeometry(o.w, o.h, o.d);
+                const mesh = addMeshPart(geo, obsMat, globalEdgeMat, o.x, o.h / 2, o.z, scene, true);
+                obstacles.push({ mesh, x: o.x, z: o.z, radius: Math.max(o.w, o.d) / 2 + 1.2 });
+            });
+
+            // Central Rearm & Repair Ring at (0, -25)
+            const ringGeo = new THREE.RingGeometry(5.5, 6.2, 32);
+            ringGeo.rotateX(-Math.PI / 2);
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0x00ff66, side: THREE.DoubleSide, transparent: true, opacity: 0.5 });
+            const depotRing = new THREE.Mesh(ringGeo, ringMat);
+            depotRing.position.set(0, 0.05, -25);
+            scene.add(depotRing);
+        }
+        createEnvironment();
+
+        // --- 4. FLOATING 3D COMBAT TEXT & UI HELPERS ---
+        const floatingTags = [];
+
+        function spawnFloatingText(worldPos, text, color = '#00ff66') {
+            const el = document.createElement('div');
+            el.className = 'float-tag';
+            el.textContent = text;
+            el.style.color = color;
+            floatingContainer.appendChild(el);
+
+            floatingTags.push({
+                el,
+                pos: worldPos.clone().add(new THREE.Vector3(0, 1.5, 0)),
+                life: 1.4
+            });
+        }
+
+        // --- 5. PLAYER SETUP & STATE ---
+        const player = createPanzerModel(false);
+        scene.add(player.root);
+
+        const muzzleLight = new THREE.PointLight(0xffaa00, 0, 22);
+        muzzleLight.position.set(0, 0, 4.0);
+        player.barrelGroup.add(muzzleLight);
+
+        const playerState = {
+            hp: 100,
+            speed: 0,
+            maxSpeed: 16.5,
+            accel: 23,
+            turnSpeed: 1.4,
+            recoil: 0,
+            reloadTimer: 0,
+            reloadDuration: 2.0,
+            ammoType: 'AP', // 'AP' or 'HE'
+            ammoAP: 35,
+            ammoHE: 20,
+            mgAmmo: 2400,
+            mgCooldown: 0,
+            smokeCount: 3,
+            smokeCooldown: 0,
+            smokeActiveTimer: 0,
+            smokePos: new THREE.Vector3(),
+            sniperMode: false,
+            turretLocked: false,
+            score: 0,
+            wave: 1
+        };
+
+        // --- 6. ENEMY AI PANZERS & WAVE SYSTEM ---
+        const enemies = [];
+        let enemyFireEnabled = true;
+
+        function spawnEnemy(customX, customZ) {
+            const enemyModel = createPanzerModel(true);
+            let angle = Math.random() * Math.PI * 2;
+            let dist = 65 + Math.random() * 55;
+            const x = customX !== undefined ? customX : Math.cos(angle) * dist;
+            const z = customZ !== undefined ? customZ : Math.sin(angle) * dist;
+
+            enemyModel.root.position.set(x, 0, z);
+            enemyModel.root.rotation.y = Math.random() * Math.PI * 2;
+            enemyModel.root.userData.enemyRef = null;
+            scene.add(enemyModel.root);
+
+            const enemyObj = {
+                model: enemyModel,
+                hp: 100,
+                maxHp: 100,
+                alive: true,
+                speed: 5.5 + Math.min(playerState.wave * 0.4, 3.0),
+                velocity: new THREE.Vector3(),
+                waypoints: generateWaypoints(x, z),
+                currentWp: 0,
+                fireCooldown: 2.5 + Math.random() * 2.5,
+                recoil: 0,
+                flyVelocity: new THREE.Vector3(),
+                flyRot: new THREE.Vector3()
+            };
+            // Attach reference to all meshes in enemy hierarchy for raycasting
+            enemyModel.root.traverse(child => {
+                if (child.isMesh) child.userData.enemyObj = enemyObj;
+            });
+
+            enemies.push(enemyObj);
+            updateEnemyCountHUD();
+        }
+
+        function generateWaypoints(startX, startZ) {
+            const wps = [];
+            for (let i = 0; i < 4; i++) {
+                wps.push(new THREE.Vector3(
+                    THREE.MathUtils.clamp(startX + (Math.random() - 0.5) * 75, -135, 135),
+                    0,
+                    THREE.MathUtils.clamp(startZ + (Math.random() - 0.5) * 75, -135, 135)
+                ));
+            }
+            return wps;
+        }
+
+        function startWave(waveNum) {
+            playerState.wave = waveNum;
+            document.getElementById('wave-indicator').textContent = `WAVE ${waveNum} // COMBAT COURSE`;
+            const count = 2 + waveNum;
+            for (let i = 0; i < count; i++) {
+                spawnEnemy();
+            }
+            addLog(`=== WAVE ${waveNum} INITIATED (${count} Hostiles) ===`);
+        }
+
+        // Initial Wave
+        spawnEnemy(0, 60);
+        spawnEnemy(-55, 50);
+        spawnEnemy(60, -40);
+
+        // --- 7. BALLISTIC PROJECTILES & PARTICLES ---
+        const projectiles = [];
+        const particles = [];
+        const GRAVITY = 9.8; // Realistic ballistic drop
+
+        const shellGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.95, 8);
+        shellGeo.rotateX(Math.PI / 2);
+        const apShellMat = new THREE.MeshBasicMaterial({ color: 0x88ffaa });
+        const heShellMat = new THREE.MeshBasicMaterial({ color: 0xffdd44 });
+        const mgShellMat = new THREE.MeshBasicMaterial({ color: 0xffff88 });
+        const enemyShellMat = new THREE.MeshBasicMaterial({ color: 0xff4422 });
+
+        function spawnProjectile(gunGroup, muzzleMesh, type) {
+            const pos = new THREE.Vector3();
+            muzzleMesh.getWorldPosition(pos);
+
+            const quat = new THREE.Quaternion();
+            gunGroup.getWorldQuaternion(quat);
+            const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(quat).normalize();
+
+            let speed = 110;
+            let mat = apShellMat;
+            let scale = 1.0;
+
+            if (type === 'HE') {
+                speed = 82;
+                mat = heShellMat;
+            } else if (type === 'MG') {
+                speed = 145;
+                mat = mgShellMat;
+                scale = 0.45;
+                // Slight spread for coaxial MG
+                dir.x += (Math.random() - 0.5) * 0.012;
+                dir.y += (Math.random() - 0.5) * 0.012;
+                dir.z += (Math.random() - 0.5) * 0.012;
+                dir.normalize();
+            } else if (type === 'ENEMY') {
+                speed = 78;
+                mat = enemyShellMat;
+            }
+
+            const mesh = new THREE.Mesh(shellGeo, mat);
+            mesh.scale.set(scale, scale, scale);
+            mesh.position.copy(pos);
+            mesh.quaternion.copy(quat);
+            scene.add(mesh);
+
+            projectiles.push({
+                mesh,
+                prevPos: pos.clone(),
+                vel: dir.multiplyScalar(speed),
+                type,
+                life: 3.5
+            });
+
+            if (type !== 'MG') createExplosion(pos, 0xaaaaaa, 7, 3.5);
+        }
+
+        function createExplosion(pos, colorHex, count = 20, speedScale = 10, size = 0.32) {
+            const geo = new THREE.BoxGeometry(size, size, size);
+            for (let i = 0; i < count; i++) {
+                const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1 });
+                const p = new THREE.Mesh(geo, mat);
+                p.position.copy(pos);
+                scene.add(p);
+                particles.push({
+                    mesh: p,
+                    vel: new THREE.Vector3(
+                        (Math.random() - 0.5) * speedScale,
+                        Math.random() * speedScale * 0.85 + 1.5,
+                        (Math.random() - 0.5) * speedScale
+                    ),
+                    gravity: 14,
+                    life: 0.5 + Math.random() * 0.6,
+                    maxLife: 1.0
+                });
+            }
+        }
+
+        function deploySmokeScreen() {
+            if (playerState.smokeCount <= 0 || playerState.smokeCooldown > 0) return;
+            playerState.smokeCount--;
+            playerState.smokeCooldown = 12.0;
+            playerState.smokeActiveTimer = 9.0;
+
+            const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(player.turretGroup.getWorldQuaternion(new THREE.Quaternion()));
+            const smokeCenter = player.root.position.clone().addScaledVector(fwd, 9);
+            playerState.smokePos.copy(smokeCenter);
+
+            const geo = new THREE.BoxGeometry(1.8, 1.8, 1.8);
+            for (let i = 0; i < 32; i++) {
+                const mat = new THREE.MeshBasicMaterial({ color: 0x99aa99, transparent: true, opacity: 0.75 });
+                const p = new THREE.Mesh(geo, mat);
+                p.position.copy(smokeCenter).add(new THREE.Vector3((Math.random() - 0.5) * 9, Math.random() * 2 + 0.8, (Math.random() - 0.5) * 9));
+                scene.add(p);
+                particles.push({
+                    mesh: p,
+                    vel: new THREE.Vector3((Math.random() - 0.5) * 1.2, 0.35, (Math.random() - 0.5) * 1.2),
+                    gravity: -0.05,
+                    life: 8.5 + Math.random() * 2,
+                    maxLife: 10.0
+                });
+            }
+            addLog(`Nebelwurfgerät Smoke Discharger deployed! (${playerState.smokeCount} left)`);
+        }
+
+        // --- 8. INPUT & CONTROLS ---
+        const keys = { KeyW: false, KeyA: false, KeyS: false, KeyD: false, KeyF: false, KeyC: false };
+        let camYaw = Math.PI;
+        let camPitch = 0.16;
+        let camDist = 11.5;
+
+        const raycaster = new THREE.Raycaster();
+
+        function toggleSniperMode(forceState) {
+            playerState.sniperMode = forceState !== undefined ? forceState : !playerState.sniperMode;
+            const overlay = document.getElementById('sniper-overlay');
+            const ch = document.getElementById('crosshair');
+            if (playerState.sniperMode) {
+                camera.fov = 16; // 3.2x Magnification
+                overlay.style.display = 'block';
+                ch.style.width = '240px';
+                ch.style.height = '240px';
+                player.root.visible = false; // Hide own hull in bore sight
+                document.getElementById('optics-val').textContent = 'TZf 5f SNIPER (3.2x)';
+            } else {
+                camera.fov = 50;
+                overlay.style.display = 'none';
+                ch.style.width = '120px';
+                ch.style.height = '120px';
+                player.root.visible = true;
+                document.getElementById('optics-val').textContent = 'COMMANDER 1.0x';
+            }
+            camera.updateProjectionMatrix();
+        }
+
+        function selectAmmo(type) {
+            playerState.ammoType = type;
+            document.getElementById('card-ap').classList.toggle('active', type === 'AP');
+            document.getElementById('card-he').classList.toggle('active', type === 'HE');
+            addLog(`Loaded ordnance switched to ${type === 'AP' ? 'Pzgr. 39 (APCBC)' : 'Sprgr. 34 (HE-Frag)'}`);
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (keys.hasOwnProperty(e.code)) keys[e.code] = true;
+            if (e.code === 'Space') firePlayerCannon();
+            if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') toggleSniperMode();
+            if (e.code === 'Digit1') selectAmmo('AP');
+            if (e.code === 'Digit2') selectAmmo('HE');
+            if (e.code === 'KeyG') deploySmokeScreen();
+            if (e.code === 'KeyR') repairAndRearm();
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (keys.hasOwnProperty(e.code)) keys[e.code] = false;
+        });
+
+        window.addEventListener('contextmenu', e => e.preventDefault());
+
+        container.addEventListener('mousedown', (e) => {
+            if (document.pointerLockElement !== container) {
+                container.requestPointerLock();
+                return;
+            }
+            if (e.button === 0) firePlayerCannon();
+            if (e.button === 2) toggleSniperMode();
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (document.pointerLockElement === container) {
+                const sens = playerState.sniperMode ? 0.00085 : 0.0025;
+                camYaw -= e.movementX * sens;
+                camPitch = THREE.MathUtils.clamp(camPitch + e.movementY * sens, -0.15, 0.75);
+            }
+        });
+
+        window.addEventListener('wheel', (e) => {
+            if (!playerState.sniperMode) {
+                camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.01, 5.0, 22);
+            }
+        });
+
+        function addLog(msg, isAlert = false) {
+            const logEl = document.getElementById('log');
+            const div = document.createElement('div');
+            div.textContent = `> ${msg}`;
+            if (isAlert) div.style.color = '#ff4444';
+            logEl.prepend(div);
+            if (logEl.children.length > 7) logEl.lastChild.remove();
+        }
+
+        function firePlayerCannon() {
+            if (playerState.reloadTimer > 0 || playerState.hp <= 0) return;
+
+            if (playerState.ammoType === 'AP') {
+                if (playerState.ammoAP <= 0) { addLog("OUT OF AP AMMO! Press [2] for HE.", true); return; }
+                playerState.ammoAP--;
+                document.getElementById('ammo-ap').textContent = playerState.ammoAP;
+            } else {
+                if (playerState.ammoHE <= 0) { addLog("OUT OF HE AMMO! Press [1] for AP.", true); return; }
+                playerState.ammoHE--;
+                document.getElementById('ammo-he').textContent = playerState.ammoHE;
+            }
+
+            playerState.reloadTimer = playerState.reloadDuration;
+            playerState.recoil = 0.65;
+            muzzleLight.intensity = 10;
+            player.hullGroup.rotation.x = -0.045;
+
+            spawnProjectile(player.gunGroup, player.muzzleMesh, playerState.ammoType);
+        }
+
+        function repairAndRearm() {
+            playerState.hp = 100;
+            playerState.ammoAP = 35;
+            playerState.ammoHE = 20;
+            playerState.mgAmmo = 2400;
+            playerState.smokeCount = 3;
+            document.getElementById('ammo-ap').textContent = 35;
+            document.getElementById('ammo-he').textContent = 20;
+            document.getElementById('mg-ammo').textContent = '2,400';
+            updatePlayerHP();
+            addLog("Panzer fully repaired and rearmed.");
+        }
+
+        // UI Buttons
+        document.getElementById('btn-ai').addEventListener('click', (e) => {
+            enemyFireEnabled = !enemyFireEnabled;
+            e.target.textContent = `ENEMY FIRE: ${enemyFireEnabled ? 'ON' : 'OFF'}`;
+        });
+        document.getElementById('btn-spawn').addEventListener('click', () => spawnEnemy());
+        document.getElementById('btn-repair').addEventListener('click', repairAndRearm);
+
+        let isNVG = false;
+        document.getElementById('btn-nvg').addEventListener('click', () => {
+            isNVG = !isNVG;
+            scene.fog.color.setHex(isNVG ? 0x001c04 : 0x040a04);
+            renderer.setClearColor(isNVG ? 0x001c04 : 0x040a04);
+            groundMat.color.setHex(isNVG ? 0x002808 : 0x091409);
+            player.armorMat.emissive.setHex(isNVG ? 0x003300 : 0x000000);
+            enemies.forEach(en => {
+                if (en.alive) en.model.armorMat.emissive.setHex(isNVG ? 0x661500 : 0x000000);
+            });
+        });
+
+        let isWire = false;
+        document.getElementById('btn-wire').addEventListener('click', () => {
+            isWire = !isWire;
+            player.armorMat.wireframe = isWire;
+            obsMat.wireframe = isWire;
+            enemies.forEach(en => en.model.armorMat.wireframe = isWire);
+        });
+
+        function updatePlayerHP() {
+            const bar = document.getElementById('hull-hp-bar');
+            const txt = document.getElementById('hull-hp-text');
+            bar.style.width = `${playerState.hp}%`;
+            txt.textContent = `${playerState.hp}%`;
+            bar.style.backgroundColor = playerState.hp > 35 ? '#00ff66' : '#ff3333';
+        }
+
+        function updateEnemyCountHUD() {
+            const active = enemies.filter(e => e.alive).length;
+            document.getElementById('enemy-count').textContent = active;
+        }
+
+        // --- 9. RADAR MINIMAP ---
+        const radarCanvas = document.getElementById('radar-canvas');
+        const rCtx = radarCanvas.getContext('2d');
+
+        function drawRadar() {
+            const w = radarCanvas.width;
+            const h = radarCanvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            const scale = (Math.min(w, h) / 2) / 145;
+
+            rCtx.fillStyle = '#020d04';
+            rCtx.fillRect(0, 0, w, h);
+
+            rCtx.strokeStyle = 'rgba(0, 255, 102, 0.2)';
+            [28, 56, 75].forEach(r => {
+                rCtx.beginPath();
+                rCtx.arc(cx, cy, r, 0, Math.PI * 2);
+                rCtx.stroke();
+            });
+
+            // Repair Depot Marker
+            const dx = cx + (0 - player.root.position.x) * scale;
+            const dz = cy + (-25 - player.root.position.z) * scale;
+            rCtx.strokeStyle = '#00ff66';
+            rCtx.beginPath();
+            rCtx.arc(dx, dz, 4, 0, Math.PI * 2);
+            rCtx.stroke();
+
+            // Obstacles
+            rCtx.fillStyle = 'rgba(0, 255, 102, 0.25)';
+            obstacles.forEach(o => {
+                const rx = cx + (o.x - player.root.position.x) * scale;
+                const ry = cy + (o.z - player.root.position.z) * scale;
+                rCtx.fillRect(rx - 3, ry - 3, 6, 6);
+            });
+
+            // Enemies
+            enemies.forEach(en => {
+                const rx = cx + (en.model.root.position.x - player.root.position.x) * scale;
+                const ry = cy + (en.model.root.position.z - player.root.position.z) * scale;
+                if (rx < 0 || rx > w || ry < 0 || ry > h) return;
+
+                rCtx.fillStyle = en.alive ? '#ff3333' : '#444444';
+                rCtx.beginPath();
+                rCtx.arc(rx, ry, 4, 0, Math.PI * 2);
+                rCtx.fill();
+            });
+
+            // Player Hull
+            rCtx.save();
+            rCtx.translate(cx, cy);
+            rCtx.rotate(-player.root.rotation.y + Math.PI);
+            rCtx.strokeStyle = '#00ff66';
+            rCtx.strokeRect(-4, -6, 8, 12);
+            rCtx.restore();
+
+            // Turret Sight Line
+            const turretWorldYaw = player.root.rotation.y + player.turretGroup.rotation.y;
+            rCtx.strokeStyle = 'rgba(0, 255, 102, 0.65)';
+            rCtx.beginPath();
+            rCtx.moveTo(cx, cy);
+            rCtx.lineTo(cx + Math.sin(turretWorldYaw) * 28, cy + Math.cos(turretWorldYaw) * 28);
+            rCtx.stroke();
+        }
+
+        // --- 10. MAIN SIMULATION LOOP ---
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = Math.min(clock.getDelta(), 0.1);
+            const elapsed = clock.getElapsedTime();
+
+            // 1. Player Driving & Steering
+            if (playerState.hp > 0) {
+                if (keys.KeyW) {
+                    playerState.speed = Math.min(playerState.speed + playerState.accel * delta, playerState.maxSpeed);
+                } else if (keys.KeyS) {
+                    playerState.speed = Math.max(playerState.speed - playerState.accel * delta, -playerState.maxSpeed * 0.55);
+                } else {
+                    playerState.speed = THREE.MathUtils.lerp(playerState.speed, 0, 5 * delta);
+                    if (Math.abs(playerState.speed) < 0.05) playerState.speed = 0;
+                }
+
+                if (keys.KeyA) {
+                    player.root.rotation.y += playerState.turnSpeed * delta;
+                    // Gyro-stabilizer counter-rotates turret so aim stays locked in world space!
+                    if (!keys.KeyC) player.turretGroup.rotation.y -= playerState.turnSpeed * delta;
+                }
+                if (keys.KeyD) {
+                    player.root.rotation.y -= playerState.turnSpeed * delta;
+                    if (!keys.KeyC) player.turretGroup.rotation.y += playerState.turnSpeed * delta;
+                }
+
+                const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.root.rotation.y);
+                const nextPos = player.root.position.clone().addScaledVector(forward, playerState.speed * delta);
+
+                nextPos.x = THREE.MathUtils.clamp(nextPos.x, -155, 155);
+                nextPos.z = THREE.MathUtils.clamp(nextPos.z, -155, 155);
+
+                let hitObstacle = false;
+                for (const obs of obstacles) {
+                    if (Math.hypot(nextPos.x - obs.x, nextPos.z - obs.z) < obs.radius + 2.2) {
+                        hitObstacle = true;
+                        playerState.speed *= -0.3;
+                        break;
+                    }
+                }
+                if (!hitObstacle) player.root.position.copy(nextPos);
+
+                // Rearm Depot Check at (0, -25)
+                if (Math.hypot(player.root.position.x, player.root.position.z + 25) < 6.0 && playerState.hp < 100) {
+                    playerState.hp = Math.min(100, playerState.hp + 15 * delta);
+                    updatePlayerHP();
+                }
+
+                // Coaxial MG34 Firing [Hold F]
+                if (playerState.mgCooldown > 0) playerState.mgCooldown -= delta;
+                if (keys.KeyF && playerState.mgAmmo > 0 && playerState.mgCooldown <= 0) {
+                    playerState.mgAmmo--;
+                    playerState.mgCooldown = 0.085;
+                    muzzleLight.intensity = 3;
+                    document.getElementById('mg-ammo').textContent = playerState.mgAmmo.toLocaleString();
+                    spawnProjectile(player.gunGroup, player.muzzleMesh, 'MG');
+                }
+
+                // Smoke Timers
+                if (playerState.smokeCooldown > 0) playerState.smokeCooldown = Math.max(0, playerState.smokeCooldown - delta);
+                if (playerState.smokeActiveTimer > 0) playerState.smokeActiveTimer = Math.max(0, playerState.smokeActiveTimer - delta);
+                document.getElementById('smoke-status').textContent = playerState.smokeCooldown > 0
+                    ? `COOL (${Math.ceil(playerState.smokeCooldown)}s)`
+                    : `READY (${playerState.smokeCount})`;
+
+                // Wheels & Suspension Pitch
+                player.wheels.forEach(w => w.rotation.x += playerState.speed * delta * 2.2);
+                const targetPitch = (keys.KeyW ? -0.018 : (keys.KeyS ? 0.018 : 0));
+                player.hullGroup.rotation.x = THREE.MathUtils.lerp(player.hullGroup.rotation.x, targetPitch, 8 * delta);
+                player.hullGroup.position.y = Math.sin(elapsed * (Math.abs(playerState.speed) > 1 ? 26 : 12)) * 0.007;
+            }
+
+            // 2. Camera Positioning (Commander 3rd-Person vs Gunner Sniper Sight)
+            const lookDir = new THREE.Vector3(
+                -Math.sin(camYaw) * Math.cos(camPitch),
+                -Math.sin(camPitch),
+                -Math.cos(camYaw) * Math.cos(camPitch)
+            ).normalize();
+
+            if (playerState.sniperMode) {
+                const turretTop = player.root.position.clone().add(new THREE.Vector3(0, 2.35, 0));
+                camera.position.copy(turretTop).addScaledVector(lookDir, 1.4);
+                camera.lookAt(camera.position.clone().addScaledVector(lookDir, 50));
+            } else {
+                const camFocus = player.root.position.clone().add(new THREE.Vector3(0, 2.4, 0));
+                camera.position.copy(camFocus).addScaledVector(lookDir, -camDist);
+                camera.position.y = Math.max(camera.position.y, 0.8);
+                camera.lookAt(camFocus.clone().addScaledVector(lookDir, 40));
+            }
+
+            // 3. True 3D Surface Raycast Aiming & Ballistic Drop Compensation
+            raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+            const hits = raycaster.intersectObjects(aimableMeshes, false);
+
+            const aimPoint = new THREE.Vector3();
+            let lockedEnemy = null;
+
+            if (hits.length > 0) {
+                aimPoint.copy(hits[0].point);
+                if (hits[0].object.userData && hits[0].object.userData.enemyObj) {
+                    const eo = hits[0].object.userData.enemyObj;
+                    if (eo.alive) lockedEnemy = eo;
+                }
+            } else {
+                raycaster.ray.at(160, aimPoint);
+            }
+
+            const muzzleWorldPos = new THREE.Vector3();
+            player.muzzleMesh.getWorldPosition(muzzleWorldPos);
+            const targetDist = muzzleWorldPos.distanceTo(aimPoint);
+            document.getElementById('range-val').textContent = `${Math.round(targetDist)} M`;
+
+            // Calculate Penetration Probability & Ballistic Lead Indicator if aiming at an enemy
+            const leadEl = document.getElementById('lead-reticle');
+            const shellSpeed = playerState.ammoType === 'AP' ? 110 : 82;
+
+            if (lockedEnemy) {
+                const flightTime = targetDist / shellSpeed;
+                const leadPos3D = lockedEnemy.model.root.position.clone()
+                    .add(new THREE.Vector3(0, 1.3, 0))
+                    .addScaledVector(lockedEnemy.velocity, flightTime);
+
+                leadPos3D.project(camera);
+                if (leadPos3D.z < 1) {
+                    leadEl.style.display = 'block';
+                    leadEl.style.left = `${(leadPos3D.x * 0.5 + 0.5) * window.innerWidth}px`;
+                    leadEl.style.top = `${(-(leadPos3D.y * 0.5) + 0.5) * window.innerHeight}px`;
+                } else {
+                    leadEl.style.display = 'none';
+                }
+
+                // Estimate impact angle against enemy hull
+                const enemyFwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), lockedEnemy.model.root.rotation.y);
+                const shotDir = aimPoint.clone().sub(muzzleWorldPos).normalize();
+                const cosAngle = Math.abs(shotDir.dot(enemyFwd));
+                const sideCos = Math.sqrt(1 - cosAngle * cosAngle);
+                const penText = document.getElementById('pen-prob');
+
+                if (playerState.ammoType === 'HE') {
+                    penText.textContent = 'HE BLAST (35 DMG)';
+                    penText.style.color = '#ffcc00';
+                } else if (cosAngle > 0.45 || sideCos > 0.45) {
+                    penText.textContent = 'HIGH (PENETRATION)';
+                    penText.style.color = '#00ff66';
+                } else {
+                    penText.textContent = 'EXTREME ANGLE (RICOCHET)';
+                    penText.style.color = '#ff3333';
+                }
+            } else {
+                leadEl.style.display = 'none';
+                document.getElementById('pen-prob').textContent = '---';
+                document.getElementById('pen-prob').style.color = '#00ff66';
+            }
+
+            // 4. 2-Axis Turret & Gun Elevation Slewing (with Automatic Gravity Drop Compensation)
+            if (playerState.hp > 0 && !keys.KeyC) {
+                const flightTime = targetDist / shellSpeed;
+                const dropCompensation = 0.5 * GRAVITY * flightTime * flightTime;
+                const compensatedAim = aimPoint.clone().add(new THREE.Vector3(0, dropCompensation, 0));
+
+                // Horizontal Turret Traverse
+                const localAimHull = player.hullGroup.worldToLocal(compensatedAim.clone());
+                const targetTurretYaw = Math.atan2(localAimHull.x, localAimHull.z);
+                let yawDiff = targetTurretYaw - player.turretGroup.rotation.y;
+                yawDiff = Math.atan2(Math.sin(yawDiff), Math.cos(yawDiff));
+                const maxYawSlew = 1.85 * delta;
+                player.turretGroup.rotation.y += THREE.MathUtils.clamp(yawDiff, -maxYawSlew, maxYawSlew);
+
+                // Vertical Gun Elevation (-10 deg depression to +20 deg elevation)
+                const localAimTurret = player.turretGroup.worldToLocal(compensatedAim.clone());
+                const gunOffset = localAimTurret.sub(player.gunGroup.position);
+                const horizDist = Math.hypot(gunOffset.x, gunOffset.z);
+                const targetPitchAngle = -Math.atan2(gunOffset.y, horizDist); // Negative X rotation pitches barrel UP
+                const clampedPitch = THREE.MathUtils.clamp(targetPitchAngle, THREE.MathUtils.degToRad(-20), THREE.MathUtils.degToRad(10));
+
+                player.gunGroup.rotation.x = THREE.MathUtils.lerp(player.gunGroup.rotation.x, clampedPitch, 10 * delta);
+                const degElev = (-THREE.MathUtils.radToDeg(player.gunGroup.rotation.x)).toFixed(1);
+                document.getElementById('elev-val').textContent = `${degElev >= 0 ? '+' : ''}${degElev}°`;
+            }
+
+            // Project True Gun Impact Point onto Screen for Dynamic Gun Reticle
+            if (playerState.hp > 0) {
+                const gunQuat = new THREE.Quaternion();
+                player.gunGroup.getWorldQuaternion(gunQuat);
+                const gunFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(gunQuat);
+                const flightTime = targetDist / shellSpeed;
+                const dropVec = new THREE.Vector3(0, -0.5 * GRAVITY * flightTime * flightTime, 0);
+
+                const predictedImpact3D = muzzleWorldPos.clone()
+                    .addScaledVector(gunFwd, targetDist)
+                    .add(dropVec);
+
+                predictedImpact3D.project(camera);
+                const reticleEl = document.getElementById('gun-reticle');
+                reticleEl.style.left = `${(predictedImpact3D.x * 0.5 + 0.5) * window.innerWidth}px`;
+                reticleEl.style.top = `${(-(predictedImpact3D.y * 0.5) + 0.5) * window.innerHeight}px`;
+                reticleEl.style.borderColor = playerState.reloadTimer > 0 ? '#ffcc00' : (lockedEnemy ? '#ff3333' : '#00ff66');
+            }
+
+            // 5. Recoil & Reload Recovery
+            if (playerState.recoil > 0) {
+                player.barrelGroup.position.z = -playerState.recoil;
+                playerState.recoil = THREE.MathUtils.lerp(playerState.recoil, 0, 10 * delta);
+            }
+            if (muzzleLight.intensity > 0) {
+                muzzleLight.intensity = THREE.MathUtils.lerp(muzzleLight.intensity, 0, 18 * delta);
+            }
+            if (playerState.reloadTimer > 0) {
+                playerState.reloadTimer = Math.max(0, playerState.reloadTimer - delta);
+                const pct = ((playerState.reloadDuration - playerState.reloadTimer) / playerState.reloadDuration) * 100;
+                document.getElementById('reload-bar').style.width = `${pct}%`;
+                document.getElementById('reload-text').textContent = playerState.reloadTimer > 0 ? `${playerState.reloadTimer.toFixed(1)}s` : 'READY';
+            }
+
+            // 6. Update Enemy AI Panzers
+            enemies.forEach(en => {
+                if (!en.alive) {
+                    if (en.model.turretGroup.position.y > 0.45 || en.flyVelocity.y > 0) {
+                        en.model.turretGroup.position.addScaledVector(en.flyVelocity, delta);
+                        en.flyVelocity.y -= 18 * delta;
+                        en.model.turretGroup.rotation.x += en.flyRot.x * delta;
+                        en.model.turretGroup.rotation.z += en.flyRot.z * delta;
+                        if (en.model.turretGroup.position.y < 0.45) {
+                            en.model.turretGroup.position.y = 0.45;
+                            en.flyVelocity.set(0, 0, 0);
+                        }
+                    }
+                    return;
+                }
+
+                // Waypoint Patrol & Velocity Tracking for Lead Reticle
+                const prevPos = en.model.root.position.clone();
+                const wp = en.waypoints[en.currentWp];
+                const toWp = wp.clone().sub(en.model.root.position);
+                if (toWp.length() < 6) {
+                    en.currentWp = (en.currentWp + 1) % en.waypoints.length;
+                } else {
+                    const targetYaw = Math.atan2(toWp.x, toWp.z);
+                    let yawDiff = targetYaw - en.model.root.rotation.y;
+                    yawDiff = Math.atan2(Math.sin(yawDiff), Math.cos(yawDiff));
+                    en.model.root.rotation.y += THREE.MathUtils.clamp(yawDiff, -0.85 * delta, 0.85 * delta);
+
+                    const fwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), en.model.root.rotation.y);
+                    en.model.root.position.addScaledVector(fwd, en.speed * delta);
+                    en.model.wheels.forEach(w => w.rotation.x += en.speed * delta * 2);
+                }
+                en.velocity.copy(en.model.root.position).sub(prevPos).divideScalar(delta);
+
+                // Track Player (Unless concealed by Smoke Discharger!)
+                const concealedBySmoke = playerState.smokeActiveTimer > 0 &&
+                    player.root.position.distanceTo(playerState.smokePos) < 16;
+
+                const localPlayer = en.model.hullGroup.worldToLocal(player.root.position.clone());
+                const aimYaw = Math.atan2(localPlayer.x, localPlayer.z);
+                let tDiff = aimYaw - en.model.turretGroup.rotation.y;
+                tDiff = Math.atan2(Math.sin(tDiff), Math.cos(tDiff));
+
+                if (!concealedBySmoke) {
+                    en.model.turretGroup.rotation.y += THREE.MathUtils.clamp(tDiff, -1.1 * delta, 1.1 * delta);
+                }
+
+                if (en.recoil > 0) {
+                    en.model.barrelGroup.position.z = -en.recoil;
+                    en.recoil = THREE.MathUtils.lerp(en.recoil, 0, 10 * delta);
+                }
+
+                if (enemyFireEnabled && playerState.hp > 0 && !concealedBySmoke) {
+                    en.fireCooldown -= delta;
+                    const distToPlayer = en.model.root.position.distanceTo(player.root.position);
+                    if (en.fireCooldown <= 0 && Math.abs(tDiff) < 0.16 && distToPlayer < 125) {
+                        en.fireCooldown = 3.5 + Math.random() * 2.5;
+                        en.recoil = 0.6;
+                        // Slight elevation pitch for range
+                        const time = distToPlayer / 78;
+                        const drop = 0.5 * GRAVITY * time * time;
+                        en.model.gunGroup.rotation.x = -Math.atan2(drop, distToPlayer);
+                        spawnProjectile(en.model.gunGroup, en.model.muzzleMesh, 'ENEMY');
+                    }
+                }
+            });
+
+            // 7. Update Projectiles, Gravity Arc & Directional Armor Penetration
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const p = projectiles[i];
+                p.life -= delta;
+                p.prevPos.copy(p.mesh.position);
+
+                p.vel.y -= GRAVITY * delta; // Gravity curve
+                p.mesh.position.addScaledVector(p.vel, delta);
+                p.mesh.lookAt(p.mesh.position.clone().add(p.vel));
+
+                let hit = false;
+
+                // Obstacle collision
+                for (const obs of obstacles) {
+                    if (Math.hypot(p.mesh.position.x - obs.x, p.mesh.position.z - obs.z) < obs.radius && p.mesh.position.y < 3.8) {
+                        createExplosion(p.mesh.position, 0xffaa00, p.type === 'MG' ? 3 : 12, 8);
+                        hit = true;
+                        break;
+                    }
+                }
+
+                // Player Projectile hitting Enemy Panzer
+                if (!hit && p.type !== 'ENEMY') {
+                    for (const en of enemies) {
+                        if (!en.alive) continue;
+                        const center = en.model.root.position.clone().add(new THREE.Vector3(0, 1.25, 0));
+                        if (p.mesh.position.distanceTo(center) < 2.65) {
+                            hit = true;
+
+                            if (p.type === 'MG') {
+                                en.hp -= 1.5;
+                                createExplosion(p.mesh.position, 0xffff55, 3, 5, 0.14);
+                            } else if (p.type === 'HE') {
+                                // HE always deals blast damage without ricocheting
+                                en.hp -= 38;
+                                createExplosion(p.mesh.position, 0xff8800, 28, 14);
+                                spawnFloatingText(p.mesh.position, `HE BLAST -38`, '#ffcc00');
+                            } else {
+                                // APCBC: Check impact angle & Flank/Rear multiplier
+                                const toImpact = p.mesh.position.clone().sub(center).normalize();
+                                const enemyFwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), en.model.root.rotation.y);
+                                const align = toImpact.dot(enemyFwd); // +1 = Front, -1 = Rear, ~0 = Side
+
+                                const shotDir = p.vel.clone().normalize();
+                                const grazeCos = Math.abs(shotDir.dot(enemyFwd));
+
+                                if (grazeCos > 0.28 && grazeCos < 0.52 && Math.random() < 0.45) {
+                                    // Ricochet off angled armor!
+                                    createExplosion(p.mesh.position, 0xffffaa, 12, 14, 0.18);
+                                    spawnFloatingText(p.mesh.position, `RICOCHET!`, '#ff4444');
+                                    addLog("Shell ricocheted off angled enemy armor!");
+                                } else if (align < -0.5) {
+                                    en.hp -= 100; // Rear Engine Deck Critical Hit
+                                    createExplosion(p.mesh.position, 0xff3300, 30, 15);
+                                    spawnFloatingText(p.mesh.position, `REAR AMMO CRIT! -100`, '#ff3333');
+                                } else if (Math.abs(align) <= 0.5) {
+                                    en.hp -= 75; // Side Armor Penetration
+                                    createExplosion(p.mesh.position, 0xff6600, 24, 12);
+                                    spawnFloatingText(p.mesh.position, `FLANK PENETRATION! -75`, '#00ff66');
+                                } else {
+                                    en.hp -= 50; // Frontal Glacis Penetration
+                                    createExplosion(p.mesh.position, 0xff6600, 20, 11);
+                                    spawnFloatingText(p.mesh.position, `FRONT PENETRATION! -50`, '#00ff66');
+                                }
+                            }
+
+                            if (en.hp <= 0) {
+                                en.alive = false;
+                                playerState.score += 100;
+                                document.getElementById('score-val').textContent = playerState.score;
+                                updateEnemyCountHUD();
+                                addLog("HOSTILE PANZER DESTROYED!");
+
+                                createExplosion(en.model.root.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 0xff3300, 45, 18);
+                                en.model.armorMat.color.setHex(0x181818);
+                                en.model.armorMat.emissive.setHex(0x000000);
+                                en.flyVelocity.set((Math.random() - 0.5) * 4, 10, (Math.random() - 0.5) * 4);
+                                en.flyRot.set((Math.random() - 0.5) * 6, 0, (Math.random() - 0.5) * 6);
+
+                                // Check if Wave Cleared
+                                if (enemies.filter(e => e.alive).length === 0) {
+                                    setTimeout(() => startWave(playerState.wave + 1), 2500);
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
+
+                // Enemy Shell hitting Player Panzer (Angle your hull ~35-45 deg to bounce!)
+                if (!hit && p.type === 'ENEMY' && playerState.hp > 0) {
+                    const center = player.root.position.clone().add(new THREE.Vector3(0, 1.25, 0));
+                    if (p.mesh.position.distanceTo(center) < 2.55) {
+                        hit = true;
+
+                        const playerFwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.root.rotation.y);
+                        const shotDir = p.vel.clone().normalize();
+                        const absCos = Math.abs(shotDir.dot(playerFwd));
+
+                        // Mealtime angling (~30 to 55 degrees) triggers armor ricochet!
+                        if (absCos >= 0.45 && absCos <= 0.82) {
+                            createExplosion(p.mesh.position, 0xffff88, 15, 14, 0.2);
+                            spawnFloatingText(player.root.position, `ARMOR ANGLED: RICOCHET! (0 DMG)`, '#00ff66');
+                            addLog("Enemy shell bounced off your angled hull armor!");
+                        } else {
+                            playerState.hp = Math.max(0, playerState.hp - 20);
+                            updatePlayerHP();
+                            createExplosion(p.mesh.position, 0xff2200, 22, 10);
+                            spawnFloatingText(player.root.position, `HULL PENETRATED -20%`, '#ff3333');
+
+                            const flash = document.getElementById('damage-flash');
+                            flash.style.opacity = '1';
+                            setTimeout(() => flash.style.opacity = '0', 160);
+
+                            if (playerState.hp <= 0) {
+                                addLog("CRITICAL FAILURE: Panzer knocked out! Press [R] to repair.", true);
+                            }
+                        }
+                    }
+                }
+
+                if (hit || p.life <= 0 || p.mesh.position.y <= 0) {
+                    if (p.mesh.position.y <= 0) createExplosion(p.mesh.position, 0x557755, p.type === 'MG' ? 2 : 9, 5);
+                    scene.remove(p.mesh);
+                    projectiles.splice(i, 1);
+                }
+            }
+
+            // 8. Update Explosion & Smoke Particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.life -= delta;
+                pt.mesh.position.addScaledVector(pt.vel, delta);
+                pt.vel.y -= pt.gravity * delta;
+                if (pt.mesh.position.y < 0.15) {
+                    pt.mesh.position.y = 0.15;
+                    pt.vel.multiplyScalar(0.5);
+                }
+                pt.mesh.material.opacity = Math.max(0, pt.life / pt.maxLife);
+                if (pt.life <= 0) {
+                    scene.remove(pt.mesh);
+                    pt.mesh.material.dispose();
+                    particles.splice(i, 1);
+                }
+            }
+
+            // 9. Update Floating 3D Combat Text
+            for (let i = floatingTags.length - 1; i >= 0; i--) {
+                const ft = floatingTags[i];
+                ft.life -= delta;
+                ft.pos.y += 1.8 * delta;
+                const proj = ft.pos.clone().project(camera);
+                if (proj.z < 1) {
+                    ft.el.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
+                    ft.el.style.top = `${(-(proj.y * 0.5) + 0.5) * window.innerHeight}px`;
+                    ft.el.style.opacity = Math.min(1, ft.life);
+                } else {
+                    ft.el.style.opacity = '0';
+                }
+                if (ft.life <= 0) {
+                    ft.el.remove();
+                    floatingTags.splice(i, 1);
+                }
+            }
+
+            // 10. Update Telemetry Readouts & Radar
+            const kmh = (playerState.speed * 2.4).toFixed(0);
+            const rpm = Math.floor(850 + Math.abs(playerState.speed) * 115);
+            document.getElementById('speed-val').textContent = `${kmh} KM/H (${rpm})`;
+
+            let hullDeg = Math.round(THREE.MathUtils.radToDeg(-player.root.rotation.y)) % 360;
+            if (hullDeg < 0) hullDeg += 360;
+            let turDeg = Math.round(THREE.MathUtils.radToDeg(-player.turretGroup.rotation.y)) % 360;
+            if (turDeg < 0) turDeg += 360;
+
+            document.getElementById('angles-val').textContent = `${String(hullDeg).padStart(3, '0')}° / ${String(turDeg).padStart(3, '0')}°`;
+
+            drawRadar();
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>

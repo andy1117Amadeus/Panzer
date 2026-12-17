@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Model viewer</title>
+<style>body{margin:0;background:#888;overflow:hidden}#err{position:fixed;top:0;left:0;color:#f33;font:14px monospace;white-space:pre;z-index:9}</style></head>
+<body><div id="err"></div>
+<script>window.onerror=(m,s,l,c,e)=>{document.getElementById('err').textContent+=m+' @'+s+':'+l+'\n'+(e&&e.stack||'')+'\n'};</script>
+<script src="../vendor/three.min.js"></script>
+<script src="../src/util.js"></script><script src="../src/data.js"></script><script src="../src/textures.js"></script><script src="../src/tankmodel.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const ids = (q.get('ids') || PZ.TANKS.map(t => t.id).join(',')).split(',');
+const view = q.get('view') || 'side';
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight); renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fb0bf);
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x5a5040, 0.8));
+const sun = new THREE.DirectionalLight(0xfff1dd, 2.2); sun.position.set(30, 40, 20); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
+const sc = sun.shadow.camera; sc.left = -40; sc.right = 40; sc.top = 40; sc.bottom = -40; sun.shadow.bias = -0.0004; scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x6b6a55, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const cols = Math.min(ids.length, +(q.get('cols') || 4));
+ids.forEach((id, i) => {
+  const t = PZ.buildTank(PZ.TANK[id]);
+  const cx = (i % cols - (cols - 1) / 2) * 11, cz = -Math.floor(i / cols) * 11;
+  t.root.position.set(cx, 0, cz);
+  t.root.rotation.y = view === 'front' ? 0.6 : view === 'rear' ? Math.PI + 0.6 : -Math.PI / 2 + 0.35;
+  t.turret.rotation.y = +(q.get('tur') || 0);
+  t.gun.rotation.x = -(+(q.get('elev') || 0));
+  scene.add(t.root);
+  window.tanks = (window.tanks || []).concat(t);
+});
+const rows = Math.ceil(ids.length / cols);
+const cam = new THREE.PerspectiveCamera(+(q.get('fov') || 30), innerWidth / innerHeight, 0.1, 1000);
+const dist = +(q.get('dist') || (ids.length === 1 ? 14 : 30 + rows * 10));
+cam.position.set(+(q.get('cx') || 0), +(q.get('cy') || dist * 0.45), dist * 0.9 - (rows - 1) * 5);
+cam.lookAt(0, +(q.get('ly') || 1.2), -(rows - 1) * 5.5);
+renderer.render(scene, cam);
+window.__ready = true;
+</script></body></html>
