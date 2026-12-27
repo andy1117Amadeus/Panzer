@@ -7,7 +7,8 @@
   class Game {
     constructor() {
       this.canvas = $('c');
-      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: /shot/.test(location.search) });
+      this.mobileHint = PZ.preferTouchUI();
+      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.mobileHint, powerPreference: 'high-performance', preserveDrawingBuffer: /shot/.test(location.search) });
       this.renderer.outputEncoding = THREE.sRGBEncoding;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.0;
@@ -27,7 +28,10 @@
       this.enemyFire = true;
       this.resize();
       addEventListener('resize', () => this.resize());
+      addEventListener('orientationchange', () => setTimeout(() => this.resize(), 120));
+      if (window.visualViewport) visualViewport.addEventListener('resize', () => this.resize());
       this.bindInput();
+      this.bindTouch();
       this.bindMenu();
       this.buildHangar();
       this.clock = new THREE.Clock();
@@ -36,18 +40,54 @@
     }
     // ------------------------------------------------------------ settings
     loadSettings() {
-      const def = { map: 'valley', team: 'blue', mode: 'frontline', size: '7', difficulty: 'regular', sides: 'historical', time: 'auto', quality: 'high', sens: 1, vol: 0.7, tank: 'pz4h', drive: 'cruise' };
-      try { return Object.assign(def, JSON.parse(localStorage.getItem('pzf.settings') || '{}')); } catch (e) { return def; }
+      const mobile = PZ.preferTouchUI();
+      const def = { map: 'valley', team: 'blue', mode: 'frontline', size: '7', difficulty: 'regular', sides: 'historical', time: 'auto', quality: mobile ? 'med' : 'high', sens: 1, vol: 0.7, tank: 'pz4h', drive: 'cruise', touch: 'auto' };
+      try {
+        const raw = localStorage.getItem('pzf.settings');
+        const saved = JSON.parse(raw || '{}');
+        if (mobile && !raw) saved.quality = 'med';
+        return Object.assign(def, saved);
+      } catch (e) { return def; }
     }
     saveSettings() { try { localStorage.setItem('pzf.settings', JSON.stringify(this.settings)); } catch (e) { } }
     resize() {
+      const { w, h } = PZ.viewSize();
       const q = this.settings.quality;
-      const pr = q === 'high' ? Math.min(devicePixelRatio, 1.5) : q === 'med' ? Math.min(devicePixelRatio, 1) : 0.75;
+      const mobile = this.mobileRender;
+      const cap = mobile ? 1.5 : (q === 'high' ? 1.5 : q === 'med' ? 1 : 0.75);
+      const pr = q === 'high' ? Math.min(devicePixelRatio, cap) : q === 'med' ? Math.min(devicePixelRatio, mobile ? 1.25 : 1) : Math.min(devicePixelRatio, 0.75);
       this.renderer.setPixelRatio(pr);
-      this.renderer.setSize(innerWidth, innerHeight, false);
-      this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
-      if (this.hcam) { this.hcam.aspect = innerWidth / innerHeight; this.hcam.updateProjectionMatrix(); }
+      this.renderer.setSize(w, h, false);
+      this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+      if (this.hcam) { this.hcam.aspect = w / h; this.hcam.updateProjectionMatrix(); }
       if (this.hud) { this.hud.lastSight = null; if (this.player) this.hud.buildSight(this.player.spec.nation); }
+      this.updateRotateHint();
+      if (this.touch) this.touch.sync();
+    }
+    get mobileRender() { return !!(this.touchUI || this.mobileHint); }
+    get touchUI() {
+      const t = (this.settings && this.settings.touch) || 'auto';
+      if (t === 'on') return true;
+      if (t === 'off') return false;
+      return PZ.preferTouchUI();
+    }
+    applyLook(dx, dy, mul = 1) {
+      const k = 0.0022 * this.settings.sens * (this.sniper ? this.camera.fov / 55 : 1) * mul;
+      this.camYaw -= dx * k;
+      this.camPitch = PZ.clamp(this.camPitch + dy * k, this.sniper ? -0.45 : -0.6, this.sniper ? 0.4 : 1.25);
+    }
+    updateRotateHint() {
+      const el = $('rotateHint'); if (!el) return;
+      const { w, h } = PZ.viewSize();
+      const show = this.touchUI && this.state === 'playing' && h > w && !this.rotateDismissed;
+      el.hidden = !show;
+    }
+    syncChrome() {
+      const menu = this.state === 'menu' || this.state === 'boot';
+      document.documentElement.classList.toggle('menu-open', menu);
+      document.documentElement.classList.toggle('in-battle', this.state === 'playing' || this.state === 'paused' || this.state === 'respawn' || this.state === 'results');
+      if (this.touch) this.touch.setEnabled(this.touchUI);
+      this.updateRotateHint();
     }
 
     // ------------------------------------------------------------ hangar
@@ -57,7 +97,7 @@
       s.fog = new THREE.Fog(0x1a1b17, 30, 70);
       this.hcam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 200);
       s.add(new THREE.HemisphereLight(0xc8d0d8, 0x2a2620, 0.55));
-      const key = new THREE.DirectionalLight(0xfff0dc, 2.4); key.position.set(-8, 14, 9); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+      const key = new THREE.DirectionalLight(0xfff0dc, 2.4); key.position.set(-8, 14, 9); key.castShadow = true; key.shadow.mapSize.set(this.mobileHint ? 1024 : 2048, this.mobileHint ? 1024 : 2048);
       Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 60 }); key.shadow.bias = -0.0005; s.add(key);
       const rim = new THREE.DirectionalLight(0x9fb8d8, 1.3); rim.position.set(10, 6, -12); s.add(rim);
       const fill = new THREE.PointLight(0xffc888, 1.2, 30); fill.position.set(6, 3, 8); s.add(fill);
@@ -88,6 +128,7 @@
       this.selectTank(this.settings.tank);
       this.renderMapCard();
       this.audio.stopEngine();
+      this.syncChrome();
     }
     renderRoster() {
       const box = $('roster'); box.innerHTML = '';
@@ -156,7 +197,7 @@
     bindMenu() {
       document.querySelectorAll('.mode').forEach(b => b.onclick = () => { this.audio.init(); this.audio.ui('click'); this.settings.mode = b.dataset.mode; this.saveSettings(); this.syncMenu(); });
       document.querySelectorAll('.seg').forEach(seg => {
-        seg.querySelectorAll('button').forEach(b => b.onclick = () => { this.audio.init(); this.audio.ui('click'); this.settings[seg.dataset.opt] = b.dataset.v; this.saveSettings(); if (seg.dataset.opt === 'team' || seg.dataset.opt === 'sides') this.onTeamPicked(); this.syncMenu(); if (seg.dataset.opt === 'quality') this.resize(); });
+        seg.querySelectorAll('button').forEach(b => b.onclick = () => { this.audio.init(); this.audio.ui('click'); this.settings[seg.dataset.opt] = b.dataset.v; this.saveSettings(); if (seg.dataset.opt === 'team' || seg.dataset.opt === 'sides') this.onTeamPicked(); this.syncMenu(); if (seg.dataset.opt === 'quality') this.resize(); if (seg.dataset.opt === 'touch') this.syncChrome(); });
       });
       $('sens').oninput = e => { this.settings.sens = +e.target.value; this.saveSettings(); };
       $('vol').oninput = e => { this.settings.vol = +e.target.value; this.audio.setVolume(this.settings.vol); this.saveSettings(); };
@@ -174,7 +215,7 @@
       $('rgClear').onclick = () => this.rangeClear();
       $('rgInf').onchange = e => this.mods.infiniteAmmo = e.target.checked;
       $('rgFast').onchange = e => this.mods.fastReload = e.target.checked;
-      for (const id of ['rgTank', 'rgDist', 'rgAng', 'rgTur', 'rgSpawn', 'rgClear', 'rgInf', 'rgFast', 'rgMove']) $(id).addEventListener('mousedown', e => e.stopPropagation());
+      for (const id of ['rgTank', 'rgDist', 'rgAng', 'rgTur', 'rgSpawn', 'rgClear', 'rgInf', 'rgFast', 'rgMove']) { $(id).addEventListener('mousedown', e => e.stopPropagation()); $(id).addEventListener('pointerdown', e => e.stopPropagation()); }
       this.syncMenu();
     }
     onTeamPicked() {
@@ -317,10 +358,12 @@
       this.sniper = false; this.setSniper(false);
       this.camYaw = this.player.yaw; this.camPitch = 0.12;
       this.audio.stopEngine(); this.audio.startEngine(pspec.hp);
-      $('clickToPlay').hidden = false;
+      $('clickToPlay').hidden = this.touchUI;
       const MP = this.world.map;
       this.hud.big(MP.name, (S.mode === 'frontline' ? 'Capture and hold ' + this.world.villages.map(v => v.name).join(' · ') : S.mode === 'survival' ? 'Last Stand — hold ' + this.world.villages[1].name : 'Proving Ground') + ' — ' + MP.year, 4);
-      this.requestLock();
+      this.syncChrome();
+      if (!this.touchUI) this.requestLock();
+      else this.audio.init();
     }
     poolFor(side, br, spread = 1) {
       let list = PZ.TANKS.filter(t => (this.settings.sides !== 'historical' || t.side === side) && Math.abs(t.br - br) <= spread);
@@ -465,8 +508,19 @@
     }
 
     // ------------------------------------------------------------ input
-    requestLock() { try { const r = this.canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
+    requestLock() { if (this.touchUI) return; try { const r = this.canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
     get locked() { return document.pointerLockElement === this.canvas; }
+    bindTouch() {
+      this.touch = new PZ.Touch(this);
+      const unlock = () => { this.audio.init(); };
+      addEventListener('touchstart', unlock, { passive: true });
+      addEventListener('pointerdown', unlock, { passive: true });
+      document.addEventListener('touchmove', e => {
+        if ((this.state === 'playing' || this.state === 'paused') && this.touchUI) e.preventDefault();
+      }, { passive: false });
+      document.addEventListener('gesturestart', e => { if (this.touchUI) e.preventDefault(); });
+      this.syncChrome();
+    }
     bindInput() {
       addEventListener('keydown', e => {
         if (e.code === 'Tab') e.preventDefault();
@@ -498,17 +552,16 @@
       this.canvas.addEventListener('mousedown', e => {
         if (this.state !== 'playing') return;
         this.audio.init();
+        if (this.touchUI) return;
         if (!this.locked) { this.requestLock(); return; }
         if (e.button === 0 && this.player) this.player.ctrl.fire = true;
         if (e.button === 2) this.setSniper(!this.sniper);
       });
-      addEventListener('mouseup', e => { if (e.button === 0 && this.player) this.player.ctrl.fire = false; });
+      addEventListener('mouseup', e => { if (e.button === 0 && this.player && !this.touchUI) this.player.ctrl.fire = false; });
       addEventListener('contextmenu', e => e.preventDefault());
       addEventListener('mousemove', e => {
-        if (this.state !== 'playing' || !this.locked) return;
-        const k = 0.0022 * this.settings.sens * (this.sniper ? this.camera.fov / 55 : 1);
-        this.camYaw -= e.movementX * k;
-        this.camPitch = PZ.clamp(this.camPitch + e.movementY * k, this.sniper ? -0.45 : -0.6, this.sniper ? 0.4 : 1.25);
+        if (this.state !== 'playing' || this.touchUI || !this.locked) return;
+        this.applyLook(e.movementX, e.movementY);
       });
       addEventListener('wheel', e => {
         if (this.state !== 'playing') return;
@@ -522,6 +575,7 @@
         }
       }, { passive: true });
       document.addEventListener('pointerlockchange', () => {
+        if (this.touchUI) { $('clickToPlay').hidden = true; return; }
         if (this.state === 'playing' && !this.locked) { this.pause(); }
         $('clickToPlay').hidden = this.locked || this.state !== 'playing';
       });
@@ -537,6 +591,7 @@
       h.innerHTML = this.helpText();
     }
     helpText() {
+      if (this.touchUI) return `<b>Left stick</b> drive and steer · <b>STOP</b> halt · <b>Right drag</b> aim<br><b>FIRE</b> shoot · <b>SCOPE</b> gunner sight · <b>AMMO</b> cycle shells<br><b>LOCK</b> target · <b>SMOKE</b> / <b>REPAIR</b> · <b>MAP</b> · <b>II</b> pause<br><span style="opacity:.7">Angle your hull ~30° to make plates thicker and bounce shells.</span>`;
       return `${this.settings.drive === 'cruise' ? '<b>W S</b> throttle up / down (holds speed) · <b>X</b> stop' : '<b>W S</b> hold to drive'} · <b>A D</b> steer<br><b>Mouse</b> aim · <b>LMB / Space</b> fire<br><b>RMB / Shift / wheel</b> gunner sight<br><b>C</b> hold — free look · <b>E</b> lock target<br><b>1 2 3</b> ammunition<br><b>R</b> repair · <b>F</b> extinguish · <b>G</b> smoke<br><b>M</b> map · <b>Tab</b> scores · <b>Esc</b> pause<br><span style="opacity:.7">Angle your hull ~30° to make<br>plates thicker and bounce shells.</span>`;
     }
     setSniper(on) {
@@ -553,11 +608,13 @@
       $('pauseHelp').innerHTML = this.helpText();
       $('pauseSub').textContent = this.mode === 'frontline' ? `Tickets ${Math.ceil(this.tickets[0])} : ${Math.ceil(this.tickets[1])}` : this.mode === 'survival' ? `Wave ${this.waves.n}` : 'Proving ground';
       this.audio.updateEngine(0, 0, 0, false);
+      this.syncChrome();
     }
     resume() {
       $('pause').hidden = true;
       this.state = 'playing';
       this.clock.getDelta();
+      this.syncChrome();
       this.requestLock();
     }
     leaveMatch() {
@@ -628,6 +685,7 @@
       this.camYaw = this.player.yaw;
       this.audio.stopEngine(); this.audio.startEngine(spec.hp);
       this.state = 'playing';
+      this.syncChrome();
       this.requestLock();
       void old;
     }
@@ -662,6 +720,7 @@
       this.state = 'respawn';
       document.exitPointerLock && document.exitPointerLock();
       $('respawn').hidden = false;
+      this.syncChrome();
       $('rspTitle').textContent = 'Vehicle lost';
       this.respawnWait = 6;
       this.respawnPick = this.respawnPick || this.player.spec.id;
@@ -680,6 +739,7 @@
       this.over = true;
       this.state = 'results';
       document.exitPointerLock && document.exitPointerLock();
+      this.syncChrome();
       $('respawn').hidden = true;
       $('results').hidden = false;
       $('resTitle').textContent = title; $('resTitle').style.color = win ? 'var(--brass2)' : '#ff8a7a';
@@ -796,15 +856,25 @@
       // player controls
       if (p && p.alive && this.state === 'playing') {
         const k = this.keys;
-        if (this.settings.drive === 'cruise') {
-          // holding W/S keeps stepping the throttle
+        const touchDrive = this.touch && this.touch.applyDrive(p);
+        if (!touchDrive) {
+          if (this.settings.drive === 'cruise') {
+            // holding W/S keeps stepping the throttle
+            for (const [key, dir] of [['KeyW', 1], ['KeyS', -1]]) {
+              if (k[key]) { this.holdT[key] = (this.holdT[key] || 0) + dt; if (this.holdT[key] > 0.45) { this.holdT[key] -= 0.22; this.shiftThrottle(dir); } }
+              else this.holdT[key] = 0;
+            }
+            p.ctrl.throttle = Game.THROTTLE[this.throttleLvl + 2];
+          } else p.ctrl.throttle = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0);
+          p.ctrl.steer = (k.KeyA ? 1 : 0) - (k.KeyD ? 1 : 0);
+        } else if (this.settings.drive === 'cruise' && (k.KeyW || k.KeyS || k.KeyX)) {
           for (const [key, dir] of [['KeyW', 1], ['KeyS', -1]]) {
             if (k[key]) { this.holdT[key] = (this.holdT[key] || 0) + dt; if (this.holdT[key] > 0.45) { this.holdT[key] -= 0.22; this.shiftThrottle(dir); } }
             else this.holdT[key] = 0;
           }
           p.ctrl.throttle = Game.THROTTLE[this.throttleLvl + 2];
-        } else p.ctrl.throttle = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0);
-        p.ctrl.steer = (k.KeyA ? 1 : 0) - (k.KeyD ? 1 : 0);
+        }
+        if (this.touch && this.touch.fireHeld) p.ctrl.fire = true;
         p.ctrl.holdTurret = !!k.KeyC;
         if (p.spec.casemate && !p.ctrl.steer && !p.ctrl.holdTurret && Math.abs(p.aimYawErr || 0) > p.spec.gunYaw * D * 0.92 && Math.abs(p.speed) < 2) p.ctrl.steer = Math.sign(p.aimYawErr) * 0.7;
       } else if (p) { p.ctrl.throttle = 0; p.ctrl.steer = 0; p.ctrl.fire = false; }
@@ -948,7 +1018,7 @@
     tankAimPoint(t) { return t.model.body.localToWorld(new THREE.Vector3(0, t.model.T.deckY * 0.72, 0)); }
     // nearest spotted enemy to the screen centre within radiusPx
     screenTarget(radiusPx, needLos) {
-      const p = this.player, cam = this.camera, W = innerWidth, H = innerHeight;
+      const p = this.player, cam = this.camera, vs = PZ.viewSize(), W = vs.w, H = vs.h;
       let best = null, bd = radiusPx;
       for (const t of this.tanks) {
         if (!t.alive || t.team === p.team || this.spottedFor(p.team, t) <= 0) continue;
@@ -1063,6 +1133,7 @@
         }
       }
       if (this.hud) this.hud.update(dt);
+      if (this.touch) this.touch.updateButtons();
       this.renderer.render(this.scene, this.camera);
     }
   }
@@ -1077,7 +1148,7 @@
         g.showMenu();
         const q = new URLSearchParams(location.search);
         if (q.get('auto')) { // test hook: ?auto=frontline&tank=tiger1
-          g.settings.mode = q.get('auto'); if (q.get('tank')) g.settings.tank = q.get('tank'); if (q.get('quality')) g.settings.quality = q.get('quality'); if (q.get('time')) g.settings.time = q.get('time'); if (q.get('diff')) g.settings.difficulty = q.get('diff'); if (q.get('map')) g.settings.map = q.get('map');
+          g.settings.mode = q.get('auto'); if (q.get('tank')) g.settings.tank = q.get('tank'); if (q.get('quality')) g.settings.quality = q.get('quality'); if (q.get('time')) g.settings.time = q.get('time'); if (q.get('diff')) g.settings.difficulty = q.get('diff'); if (q.get('map')) g.settings.map = q.get('map'); if (q.get('touch')) g.settings.touch = q.get('touch') === '0' || q.get('touch') === 'off' ? 'off' : 'on'; if (q.get('drive')) g.settings.drive = q.get('drive');
           g.startMatch();
         }
         window.__ready = true;

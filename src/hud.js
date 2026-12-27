@@ -72,7 +72,8 @@
       this.lastSight = nation;
       const s = $('sightSvg');
       s.innerHTML = '';
-      const S = Math.min(innerWidth, innerHeight) * 0.66;
+      const vs = PZ.viewSize();
+      const S = Math.min(vs.w, vs.h) * 0.66;
       s.setAttribute('width', S); s.setAttribute('height', S); s.setAttribute('viewBox', '-100 -100 200 200');
       const ink = nation === 'DE' ? '#101010' : nation === 'SU' ? '#181818' : '#141414';
       const st = { stroke: ink, 'stroke-width': 0.55, fill: 'none' };
@@ -229,7 +230,7 @@
     // ------------------------------------------------------------ per-frame
     update(dt) {
       const g = this.g, t = g.player;
-      const W = innerWidth, H = innerHeight;
+      const vs = PZ.viewSize(), W = vs.w, H = vs.h;
       // ribbons / big
       for (let i = this.ribbons.length - 1; i >= 0; i--) { const r = this.ribbons[i]; r.t -= dt; if (r.t < 0.4) r.d.style.opacity = Math.max(0, r.t / 0.4); if (r.t <= 0) { r.d.remove(); this.ribbons.splice(i, 1); } }
       if (this.bigT > 0) { this.bigT -= dt; if (this.bigT <= 0) $('msgs').innerHTML = ''; }
@@ -254,7 +255,7 @@
       $('hpbar').firstElementChild.style.width = (hpf * 100) + '%';
       $('hpbar').firstElementChild.style.background = hpf > 0.5 ? 'linear-gradient(90deg,#6fb15f,#8fd17a)' : hpf > 0.25 ? 'linear-gradient(90deg,#c58a2a,#f2b03c)' : 'linear-gradient(90deg,#a3281c,#ff5a48)';
       $('hpNum').textContent = Math.ceil(t.hp) + ' / ' + t.spec.hpMax;
-      $('fireTxt').textContent = t.fireT > 0 ? '🔥 FIRE — press F' : t.healT > 0 ? '⚒ REPAIRING ' + Math.round((1 - t.healT / 6) * 100) + '%' : '';
+      $('fireTxt').textContent = t.fireT > 0 ? (g.touchUI ? 'FIRE — tap EXTING' : '🔥 FIRE — press F') : t.healT > 0 ? '⚒ REPAIRING ' + Math.round((1 - t.healT / 6) * 100) + '%' : '';
       $('fireTxt').style.color = t.fireT > 0 ? '#ff7a2a' : '#8fd17a';
       const kmh = Math.abs(t.speed) * 3.6;
       $('spd').textContent = kmh.toFixed(0);
@@ -314,7 +315,7 @@
       this.updateAim(dt);
     }
     updateMarkers() {
-      const g = this.g, W = innerWidth, H = innerHeight;
+      const g = this.g, vs = PZ.viewSize(), W = vs.w, H = vs.h;
       const seen = new Set();
       for (const t of g.tanks) {
         if (t.isPlayer || !t.alive) continue;
@@ -339,7 +340,7 @@
       for (const [t, m] of this.marks) if (!seen.has(t)) { m.remove(); this.marks.delete(t); }
     }
     updateAim(dt) {
-      const g = this.g, t = g.player, W = innerWidth, H = innerHeight;
+      const g = this.g, t = g.player, vs = PZ.viewSize(), W = vs.w, H = vs.h;
       this.drawLock();
       const cx = W / 2, cy = H / 2;
       this.cross.setAttribute('transform', `translate(${cx},${cy})`);
@@ -378,7 +379,7 @@
       const c = g.tankAimPoint(T), pr = c.clone().project(g.camera);
       if (pr.z > 1) { this.lockG.style.display = 'none'; return; }
       this.lockG.style.display = '';
-      const W = innerWidth, H = innerHeight, x = (pr.x * 0.5 + 0.5) * W, y = (-pr.y * 0.5 + 0.5) * H;
+      const vs = PZ.viewSize(), W = vs.w, H = vs.h, x = (pr.x * 0.5 + 0.5) * W, y = (-pr.y * 0.5 + 0.5) * H;
       const d = c.distanceTo(g.camera.position);
       const r = PZ.clamp((T.model.T.length * 0.55) / d / Math.tan(g.camera.fov * Math.PI / 360) * H / 2, 14, 220);
       const locked = !!g.lockTarget, col = locked ? '#f2d03c' : 'rgba(232,226,207,.7)', L = Math.min(12, r * 0.5);

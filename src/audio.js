@@ -3,12 +3,13 @@
 PZ.Audio = class Audio {
   constructor() { this.ctx = null; this.vol = 0.7; this.listener = new THREE.Vector3(); this.listenerYaw = 0; }
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); this.unlock(); return; }
     try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     const c = this.ctx;
     this.master = c.createGain(); this.master.gain.value = this.vol;
     this.comp = c.createDynamicsCompressor(); this.comp.threshold.value = -14; this.comp.ratio.value = 4;
     this.master.connect(this.comp); this.comp.connect(c.destination);
+    this.unlock();
     // noise buffer
     const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
     let b0 = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; b0 = 0.97 * b0 + 0.03 * w; d[i] = w * 0.5 + b0 * 3; }
@@ -23,6 +24,17 @@ PZ.Audio = class Audio {
     this.engine = null;
   }
   setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = v; }
+  // iOS Safari keeps AudioContext suspended until a user gesture starts a node
+  unlock() {
+    const c = this.ctx; if (!c) return;
+    if (c.state === 'suspended') c.resume();
+    if (this._unlocked) return;
+    try {
+      const b = c.createBuffer(1, 1, c.sampleRate), s = c.createBufferSource();
+      s.buffer = b; s.connect(c.destination); s.start(0);
+      this._unlocked = true;
+    } catch (e) { }
+  }
   setListener(pos, yaw) { this.listener.copy(pos); this.listenerYaw = yaw; }
   // spatial chain: returns {node(input), out} with gain & pan by world position; delay by distance
   spatial(pos, gain = 1, opts = {}) {

@@ -30,6 +30,8 @@ Each tank uses its published mass, horsepower, top speed, armour thickness and s
 
 The map covers 3.2 km, with 2.2 km playable. It has three villages, a church hill, a railway embankment, roads, fields, forests you can knock down and houses that collapse.
 
+Phones (iOS Safari and Android Chrome) get on-screen driving, aim, fire and sight controls, plus a hangar and HUD laid out for landscape play. Desktop mouse and keyboard stay the default.
+
 ## Difficulty & aim assist
 Recruit / Regular / Veteran (`PZ.DIFF` in `src/data.js`) scale your dispersion, aim time, reload and damage taken, set the aim-assist snap radius and auto-lead, and set enemy crew skill (team-mates stay steady). **E** locks the target nearest the crosshair. In Frontline you can redeploy at any village your side holds that isn't under attack; AI reinforcements do the same.
 
@@ -56,5 +58,6 @@ Pick a map in the hangar's Battlefield card, which opens the atlas.
 ## Development
 - `index.html` loads `src/*.js` directly.
 - `node tools/build.mjs` builds the single-file version.
+- Add `?touch=1` to force the phone controls on a desktop browser.
 - `node tools/play.mjs <frontline|survival|range> <tankId> <seconds> <outPrefix> [js]` runs a headless Edge test and reports fps, state, kills and a per-tank roster.
 - `tools/viewer.html?ids=tiger1,panther` is a static model viewer.

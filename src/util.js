@@ -306,3 +306,21 @@ PZ.segBox = function (p0, p1, c, h) {
 
 PZ.fmt = n => Math.round(n).toLocaleString('en-US');
 PZ.$ = id => document.getElementById(id);
+PZ.isTouchDevice = () => (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+PZ.coarsePointer = () => {
+  try { return matchMedia('(pointer: coarse)').matches || matchMedia('(hover: none)').matches; } catch (e) { return false; }
+};
+PZ.preferTouchUI = () => {
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.get('touch') === '1' || q.get('touch') === 'on') return true;
+    if (q.get('touch') === '0' || q.get('touch') === 'off') return false;
+  } catch (e) { }
+  if (!PZ.isTouchDevice()) return false;
+  if (PZ.coarsePointer()) return true;
+  try { return Math.min(screen.width || 9999, screen.height || 9999) <= 920; } catch (e) { return false; }
+};
+PZ.viewSize = () => {
+  const vv = window.visualViewport;
+  return { w: Math.round((vv && vv.width) || innerWidth), h: Math.round((vv && vv.height) || innerHeight) };
+};

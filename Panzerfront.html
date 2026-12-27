@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="data:,">
 <title>Panzerfront 1944</title>
 <style>
 :root {
@@ -13,8 +17,8 @@
   --mono: Consolas, 'Cascadia Mono', monospace;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0e0c; color: var(--ink); font-family: var(--font); user-select: none; }
-canvas#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+html, body { margin: 0; height: 100%; height: 100dvh; overflow: hidden; background: #0d0e0c; color: var(--ink); font-family: var(--font); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; overscroll-behavior: none; }
+canvas#c { position: fixed; inset: 0; width: 100vw; height: 100vh; width: 100dvw; height: 100dvh; display: block; touch-action: none; }
 [hidden] { display: none !important; }
 button { font-family: var(--font); cursor: pointer; }
 .k { display: inline-block; min-width: 20px; padding: 1px 5px; border: 1px solid rgba(230,224,207,.35); border-radius: 3px; font-size: 11px; text-align: center; color: var(--ink); background: rgba(255,255,255,.06); font-family: var(--font); }
@@ -35,12 +39,13 @@ button { font-family: var(--font); cursor: pointer; }
 #brand h1 b { color: var(--brass); font-weight: 700; }
 #brand p { margin: 4px 0 0; color: var(--dim); letter-spacing: .3em; font-size: 11px; text-transform: uppercase; }
 #modes { position: absolute; left: 36px; top: 120px; width: 300px; display: flex; flex-direction: column; gap: 8px; }
-.mode { text-align: left; padding: 12px 14px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-left: 3px solid transparent; transition: background .15s, border-color .15s; }
+.mode { text-align: left; padding: 10px 14px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-left: 3px solid transparent; transition: background .15s, border-color .15s; }
 .mode:hover { background: var(--panel2); }
 .mode.on { border-left-color: var(--brass); background: var(--panel2); }
 .mode b { display: block; font-size: 15px; letter-spacing: .12em; text-transform: uppercase; }
 .mode span { display: block; font-size: 12px; color: var(--dim); margin-top: 3px; line-height: 1.35; }
-#opts { position: absolute; left: 36px; bottom: 30px; width: 300px; display: grid; grid-template-columns: 110px 1fr; gap: 7px 10px; align-items: center; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+#opts { position: absolute; left: 36px; bottom: 16px; width: 300px; display: grid; grid-template-columns: 110px 1fr; gap: 2px 10px; align-items: center; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+#opts .seg button { padding: 3px 4px; }
 .seg { display: flex; border: 1px solid var(--line); }
 .seg button { flex: 1; padding: 5px 4px; background: transparent; color: var(--dim); border: 0; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
 .seg button + button { border-left: 1px solid var(--line); }
@@ -50,7 +55,7 @@ input[type=range] { width: 100%; accent-color: var(--brass); }
 .seg[data-opt=team] button[data-v=red].on { background: rgba(255,90,72,.2); color: #ffb4a8; }
 .card.other { opacity: .45; }
 .card.other:hover { opacity: .8; }
-#roster { position: absolute; right: 30px; top: 30px; width: 400px; bottom: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 4px; }
+#roster { position: absolute; right: 30px; top: 30px; width: 400px; bottom: 430px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 4px; }
 #roster::-webkit-scrollbar { width: 6px; } #roster::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); }
 .nat { font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--mute); margin: 10px 0 2px; display: flex; gap: 8px; align-items: center; }
 .nat::after { content: ''; flex: 1; height: 1px; background: var(--line); }
@@ -178,9 +183,9 @@ td.n { font-family: var(--mono); text-align: right; }
 .site b { font-weight: 400; font-size: 13px; } .site span { font-size: 10px; letter-spacing: .12em; color: var(--dim); text-transform: uppercase; }
 .site.on { border-left-color: var(--ally); background: rgba(var(--allyRGB),.12); } .site:disabled { opacity: .35; cursor: default; }
 #diffDesc { grid-column: 1 / 3; font-size: 11px; color: var(--dim); text-transform: none; letter-spacing: .02em; line-height: 1.4; margin: -2px 0 4px; }
-#mapCard { position: absolute; left: 36px; top: 386px; width: 300px; display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: center; padding: 8px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); text-align: left; }
+#mapCard { position: absolute; right: 30px; left: auto; bottom: 300px; width: 400px; display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: center; padding: 8px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); text-align: left; }
 #mapCard:hover { background: var(--panel2); border-color: rgba(217,169,74,.5); }
-#mapCard canvas { width: 96px; height: 96px; display: block; }
+#mapCard canvas { width: 72px; height: 72px; display: block; }
 #mapCard .mc { display: flex; flex-direction: column; gap: 3px; }
 #mapCard .lbl { font-size: 10px; letter-spacing: .2em; color: var(--brass); text-transform: uppercase; }
 #mapCard b { font-size: 17px; font-weight: 600; letter-spacing: .06em; }
@@ -198,6 +203,107 @@ td.n { font-family: var(--mono); text-align: right; }
 #rangePanel select { width: 100%; background: #1b1c18; color: var(--ink); border: 1px solid var(--line); padding: 4px; font-family: var(--font); }
 #rangeLog { margin-top: 8px; font-family: var(--mono); font-size: 11px; color: var(--dim); line-height: 1.5; max-height: 160px; overflow: hidden; }
 #clickToPlay { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); padding: 10px 20px; background: rgba(0,0,0,.6); border: 1px solid var(--line); letter-spacing: .2em; font-size: 13px; text-transform: uppercase; }
+
+/* ---------------- mobile / touch (additive) ---------------- */
+:root { --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); }
+html.menu-open, html.menu-open body { touch-action: pan-y; }
+html.menu-open #menu { touch-action: pan-y; }
+#touch { position: fixed; inset: 0; z-index: 16; pointer-events: none; }
+#touch[hidden] { display: none !important; }
+#aimPad { position: absolute; top: 0; right: 0; bottom: 0; width: 58%; pointer-events: auto; touch-action: none; }
+#joy { position: absolute; left: calc(18px + var(--sal)); bottom: calc(18px + var(--sab)); width: 132px; height: 132px; pointer-events: auto; touch-action: none; }
+#joyBase { position: absolute; inset: 0; border-radius: 50%; background: rgba(8,9,7,.38); border: 1px solid rgba(230,224,207,.28); box-shadow: inset 0 0 0 18px rgba(255,255,255,.03); }
+#joyKnob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: 0; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f0c869, #b8882e); border: 1px solid rgba(255,255,255,.25); transform: translate(-50%, -50%); box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.tb { pointer-events: auto; touch-action: none; position: absolute; min-width: 52px; min-height: 44px; padding: 8px 10px; border: 1px solid rgba(230,224,207,.28); background: rgba(16,17,14,.72); color: var(--ink); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; border-radius: 8px; }
+.tb.on, .tb.held { background: rgba(217,169,74,.28); border-color: var(--brass); color: var(--brass2); }
+.tb.warn { border-color: #ff7a2a; color: #ffb080; }
+.tb.off { opacity: .4; }
+#tbFire { right: calc(16px + var(--sar)); bottom: calc(18px + var(--sab)); width: 86px; height: 86px; border-radius: 50%; font-size: 15px; letter-spacing: .18em; background: rgba(160,40,28,.78); border-color: rgba(255,140,120,.55); }
+#tbFire.held { background: rgba(210,60,40,.92); }
+#tbScope { right: calc(112px + var(--sar)); bottom: calc(28px + var(--sab)); }
+#tbAmmo { right: calc(112px + var(--sar)); bottom: calc(80px + var(--sab)); }
+#tbLock { right: calc(16px + var(--sar)); bottom: calc(114px + var(--sab)); }
+#tbSmoke { right: calc(16px + var(--sar)); bottom: calc(166px + var(--sab)); }
+#tbRepair { right: calc(78px + var(--sar)); bottom: calc(166px + var(--sab)); }
+#tbPause { left: calc(12px + var(--sal)); top: calc(10px + var(--sat)); min-width: 44px; }
+#tbMap { left: calc(64px + var(--sal)); top: calc(10px + var(--sat)); }
+#tbStop { left: calc(18px + var(--sal)); bottom: calc(156px + var(--sab)); min-width: 64px; }
+#tbZoomIn, #tbZoomOut { display: none; }
+html.touch-play #tbZoomIn, html.touch-play #tbZoomOut { display: block; }
+#tbZoomIn { right: calc(16px + var(--sar)); top: calc(52px + var(--sat)); min-width: 44px; }
+#tbZoomOut { right: calc(16px + var(--sar)); top: calc(102px + var(--sat)); min-width: 44px; }
+#rotateHint { position: fixed; left: 50%; top: calc(12px + var(--sat)); transform: translateX(-50%); z-index: 40; pointer-events: auto; background: rgba(16,17,14,.88); border: 1px solid var(--line); padding: 10px 16px; text-align: center; max-width: min(92vw, 360px); }
+#rotateHint[hidden] { display: none !important; }
+#rotateHint b { display: block; letter-spacing: .16em; text-transform: uppercase; font-size: 13px; color: var(--brass2); }
+#rotateHint span { display: block; margin-top: 4px; font-size: 11px; color: var(--dim); }
+
+html.touch-ui #help { display: none; }
+html.touch-play #panel { left: calc(8px + var(--sal)); top: calc(58px + var(--sat)); bottom: auto; width: 168px; padding: 6px 8px; }
+html.touch-play #schema { height: 62px; }
+html.touch-play #panel .nm { font-size: 11px; }
+html.touch-play #mapbox { width: 96px; height: 96px; right: calc(8px + var(--sar)); bottom: auto; top: calc(52px + var(--sat)); }
+html.touch-play #ammo { left: auto; right: calc(168px + var(--sar)); bottom: calc(10px + var(--sab)); transform: none; gap: 4px; }
+html.touch-play .am { width: 70px; padding: 4px 6px; }
+html.touch-play .am .nm2, html.touch-play .am .pn { display: none; }
+html.touch-play .am .top { font-size: 10px; }
+html.touch-play .am .cnt { font-size: 14px; }
+html.touch-play .cons { display: none; }
+html.touch-play #killfeed { top: calc(52px + var(--sat)); right: calc(112px + var(--sar)); font-size: 10px; max-width: 34vw; }
+html.touch-play #top { top: calc(8px + var(--sat)); gap: 8px; }
+html.touch-play .tk { width: 92px; height: 16px; }
+html.touch-play .tk span { font-size: 11px; top: 1px; }
+html.touch-play .pt { width: 26px; height: 26px; font-size: 12px; }
+html.touch-play #timer { top: calc(30px + var(--sat)); font-size: 11px; }
+html.touch-play #wavebox { top: calc(8px + var(--sat)); }
+html.touch-play #ribbons { top: 54%; }
+#rangePanel { z-index: 18; }
+html.touch-play #rangePanel { left: calc(8px + var(--sal)); top: calc(148px + var(--sat)); width: min(200px, 38vw); max-height: 32vh; overflow: auto; }
+html.in-battle, html.in-battle body { position: fixed; width: 100%; height: 100%; height: 100dvh; }
+html.touch-play #sight .zoom { top: calc(50% + 28vh); }
+
+@media (max-width: 980px), (max-height: 540px) {
+  html.menu-open #menu { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; pointer-events: auto; padding: calc(10px + var(--sat)) calc(10px + var(--sar)) calc(78px + var(--sab)) calc(10px + var(--sal)); display: flex; flex-direction: column; gap: 8px; }
+  html.menu-open #menu > * { flex: 0 0 auto; }
+  html.menu-open #menu .shade { background: linear-gradient(180deg, rgba(8,9,7,.94) 0%, rgba(8,9,7,.72) 28%, rgba(8,9,7,.78) 62%, rgba(8,9,7,.94) 100%); }
+  html.menu-open #brand, html.menu-open #modes, html.menu-open #opts, html.menu-open #mapCard, html.menu-open #roster, html.menu-open #specs, html.menu-open #preview-name, html.menu-open #credits, html.menu-open #deploy { position: relative; left: auto; right: auto; top: auto; bottom: auto; transform: none; width: 100%; }
+  html.menu-open #brand { order: 1; }
+  html.menu-open #brand h1 { font-size: 24px; }
+  html.menu-open #preview-name { order: 2; }
+  html.menu-open #preview-name .n { font-size: 20px; }
+  html.menu-open #modes { order: 3; }
+  html.menu-open .mode { padding: 10px 12px; min-height: 44px; }
+  html.menu-open #mapCard { order: 4; grid-template-columns: 72px 1fr; }
+  html.menu-open #mapCard canvas { width: 72px; height: 72px; }
+  html.menu-open #roster { order: 5; max-height: none; height: auto; overflow: visible; min-height: 0; }
+  html.menu-open .card { min-height: 44px; padding: 10px; }
+  html.menu-open #specs { order: 6; height: auto; min-height: 240px; grid-template-columns: 1fr 100px; background: var(--panel2); }
+  html.menu-open #opts { order: 7; grid-template-columns: 92px 1fr; background: var(--panel); padding: 10px; }
+  html.menu-open .seg button { min-height: 36px; padding: 8px 4px; }
+  html.menu-open #deploy { order: 8; position: fixed; left: calc(10px + var(--sal)); right: calc(10px + var(--sar)); bottom: calc(8px + var(--sab)); width: auto; padding: 14px 24px; font-size: 16px; letter-spacing: .22em; z-index: 3; }
+  html.menu-open #credits { order: 9; }
+  .overlay { padding: calc(10px + var(--sat)) calc(10px + var(--sar)) calc(10px + var(--sab)) calc(10px + var(--sal)); overflow: auto; align-items: flex-start; touch-action: pan-y; }
+  .box { min-width: 0; width: min(96vw, 900px); max-width: 96vw; max-height: 92dvh; overflow: auto; }
+  #atlasGrid { grid-template-columns: repeat(2, 1fr); }
+  #rspList { grid-template-columns: repeat(2, 1fr); }
+  #scoreboard { min-width: 0; width: min(96vw, 760px); max-height: 80dvh; overflow: auto; grid-template-columns: 1fr; }
+  #respawn .box, #results .box { width: min(96vw, 860px) !important; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  html.menu-open #modes { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+  html.menu-open #roster { display: grid; grid-template-columns: 1fr 1fr; padding-bottom: 8px; }
+  html.menu-open #roster .nat { grid-column: 1 / 3; }
+  html.menu-open #menu { padding-bottom: calc(88px + var(--sab)); }
+  html.touch-play #joy { width: 118px; height: 118px; }
+  html.touch-play #tbFire { width: 76px; height: 76px; }
+  html.touch-play #panel { width: 150px; }
+  html.touch-play #schema { display: none; }
+}
+@media (orientation: portrait) and (max-width: 540px) {
+  #atlasGrid { grid-template-columns: 1fr; }
+  html.touch-play #ammo { display: none; }
+  html.touch-play #mapbox { width: 78px; height: 78px; }
+  html.touch-play #panel { width: 142px; }
+}
 </style>
 </head>
 <body>
@@ -223,6 +329,7 @@ td.n { font-family: var(--mono); text-align: right; }
     <span>Sides</span><div class="seg" data-opt="sides"><button data-v="historical" class="on">Historic</button><button data-v="mixed">Mixed</button></div>
     <span>Weather</span><div class="seg" data-opt="time"><button data-v="auto" class="on">Map</button><button data-v="day">Day</button><button data-v="dusk">Dusk</button><button data-v="overcast">Overcast</button></div>
     <span>Graphics</span><div class="seg" data-opt="quality"><button data-v="low">Low</button><button data-v="med">Med</button><button data-v="high" class="on">High</button></div>
+    <span>Touch</span><div class="seg" data-opt="touch"><button data-v="auto" class="on">Auto</button><button data-v="on">On</button><button data-v="off">Off</button></div>
     <span>Mouse</span><input type="range" id="sens" min="0.3" max="2.5" step="0.05" value="1">
     <span>Volume</span><input type="range" id="vol" min="0" max="1" step="0.05" value="0.7">
   </div>
@@ -265,6 +372,22 @@ td.n { font-family: var(--mono); text-align: right; }
   <div id="dmgflash"></div>
   <div id="clickToPlay" hidden>Click to take command</div>
 </div>
+<div id="touch" hidden>
+  <div id="aimPad"></div>
+  <div id="joy" aria-label="Drive"><div id="joyBase"></div><div id="joyKnob"></div></div>
+  <button type="button" class="tb" id="tbPause">II</button>
+  <button type="button" class="tb" id="tbMap">MAP</button>
+  <button type="button" class="tb" id="tbStop">STOP</button>
+  <button type="button" class="tb" id="tbZoomIn">+</button>
+  <button type="button" class="tb" id="tbZoomOut">−</button>
+  <button type="button" class="tb tb-fire" id="tbFire">FIRE</button>
+  <button type="button" class="tb" id="tbScope">SCOPE</button>
+  <button type="button" class="tb" id="tbAmmo">AMMO</button>
+  <button type="button" class="tb" id="tbLock">LOCK</button>
+  <button type="button" class="tb" id="tbSmoke">SMOKE</button>
+  <button type="button" class="tb" id="tbRepair">REPAIR</button>
+</div>
+<div id="rotateHint" hidden><b>Rotate to landscape</b><span>Battle plays best sideways. Tap to dismiss — menus work in either orientation.</span></div>
 <div id="rangePanel" hidden>
   <h3>Range Officer</h3>
   <label>Target vehicle</label><select id="rgTank"></select>
@@ -609,6 +732,24 @@ PZ.segBox = function (p0, p1, c, h) {
 
 PZ.fmt = n => Math.round(n).toLocaleString('en-US');
 PZ.$ = id => document.getElementById(id);
+PZ.isTouchDevice = () => (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+PZ.coarsePointer = () => {
+  try { return matchMedia('(pointer: coarse)').matches || matchMedia('(hover: none)').matches; } catch (e) { return false; }
+};
+PZ.preferTouchUI = () => {
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.get('touch') === '1' || q.get('touch') === 'on') return true;
+    if (q.get('touch') === '0' || q.get('touch') === 'off') return false;
+  } catch (e) { }
+  if (!PZ.isTouchDevice()) return false;
+  if (PZ.coarsePointer()) return true;
+  try { return Math.min(screen.width || 9999, screen.height || 9999) <= 920; } catch (e) { return false; }
+};
+PZ.viewSize = () => {
+  const vv = window.visualViewport;
+  return { w: Math.round((vv && vv.width) || innerWidth), h: Math.round((vv && vv.height) || innerHeight) };
+};
 </script>
 <script>/* src/data.js */
 // ===== data.js — vehicle & ammunition reference data =====
@@ -4584,12 +4725,13 @@ PZ.PROPS_GLB_B64 = "Z2xURgIAAAAY4hUAJM4AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6Ikto
 PZ.Audio = class Audio {
   constructor() { this.ctx = null; this.vol = 0.7; this.listener = new THREE.Vector3(); this.listenerYaw = 0; }
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); this.unlock(); return; }
     try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     const c = this.ctx;
     this.master = c.createGain(); this.master.gain.value = this.vol;
     this.comp = c.createDynamicsCompressor(); this.comp.threshold.value = -14; this.comp.ratio.value = 4;
     this.master.connect(this.comp); this.comp.connect(c.destination);
+    this.unlock();
     // noise buffer
     const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
     let b0 = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; b0 = 0.97 * b0 + 0.03 * w; d[i] = w * 0.5 + b0 * 3; }
@@ -4604,6 +4746,17 @@ PZ.Audio = class Audio {
     this.engine = null;
   }
   setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = v; }
+  // iOS Safari keeps AudioContext suspended until a user gesture starts a node
+  unlock() {
+    const c = this.ctx; if (!c) return;
+    if (c.state === 'suspended') c.resume();
+    if (this._unlocked) return;
+    try {
+      const b = c.createBuffer(1, 1, c.sampleRate), s = c.createBufferSource();
+      s.buffer = b; s.connect(c.destination); s.start(0);
+      this._unlocked = true;
+    } catch (e) { }
+  }
   setListener(pos, yaw) { this.listener.copy(pos); this.listenerYaw = yaw; }
   // spatial chain: returns {node(input), out} with gain & pan by world position; delay by distance
   spatial(pos, gain = 1, opts = {}) {
@@ -5761,7 +5914,8 @@ PZ.Audio = class Audio {
       this.lastSight = nation;
       const s = $('sightSvg');
       s.innerHTML = '';
-      const S = Math.min(innerWidth, innerHeight) * 0.66;
+      const vs = PZ.viewSize();
+      const S = Math.min(vs.w, vs.h) * 0.66;
       s.setAttribute('width', S); s.setAttribute('height', S); s.setAttribute('viewBox', '-100 -100 200 200');
       const ink = nation === 'DE' ? '#101010' : nation === 'SU' ? '#181818' : '#141414';
       const st = { stroke: ink, 'stroke-width': 0.55, fill: 'none' };
@@ -5918,7 +6072,7 @@ PZ.Audio = class Audio {
     // ------------------------------------------------------------ per-frame
     update(dt) {
       const g = this.g, t = g.player;
-      const W = innerWidth, H = innerHeight;
+      const vs = PZ.viewSize(), W = vs.w, H = vs.h;
       // ribbons / big
       for (let i = this.ribbons.length - 1; i >= 0; i--) { const r = this.ribbons[i]; r.t -= dt; if (r.t < 0.4) r.d.style.opacity = Math.max(0, r.t / 0.4); if (r.t <= 0) { r.d.remove(); this.ribbons.splice(i, 1); } }
       if (this.bigT > 0) { this.bigT -= dt; if (this.bigT <= 0) $('msgs').innerHTML = ''; }
@@ -5943,7 +6097,7 @@ PZ.Audio = class Audio {
       $('hpbar').firstElementChild.style.width = (hpf * 100) + '%';
       $('hpbar').firstElementChild.style.background = hpf > 0.5 ? 'linear-gradient(90deg,#6fb15f,#8fd17a)' : hpf > 0.25 ? 'linear-gradient(90deg,#c58a2a,#f2b03c)' : 'linear-gradient(90deg,#a3281c,#ff5a48)';
       $('hpNum').textContent = Math.ceil(t.hp) + ' / ' + t.spec.hpMax;
-      $('fireTxt').textContent = t.fireT > 0 ? '🔥 FIRE — press F' : t.healT > 0 ? '⚒ REPAIRING ' + Math.round((1 - t.healT / 6) * 100) + '%' : '';
+      $('fireTxt').textContent = t.fireT > 0 ? (g.touchUI ? 'FIRE — tap EXTING' : '🔥 FIRE — press F') : t.healT > 0 ? '⚒ REPAIRING ' + Math.round((1 - t.healT / 6) * 100) + '%' : '';
       $('fireTxt').style.color = t.fireT > 0 ? '#ff7a2a' : '#8fd17a';
       const kmh = Math.abs(t.speed) * 3.6;
       $('spd').textContent = kmh.toFixed(0);
@@ -6003,7 +6157,7 @@ PZ.Audio = class Audio {
       this.updateAim(dt);
     }
     updateMarkers() {
-      const g = this.g, W = innerWidth, H = innerHeight;
+      const g = this.g, vs = PZ.viewSize(), W = vs.w, H = vs.h;
       const seen = new Set();
       for (const t of g.tanks) {
         if (t.isPlayer || !t.alive) continue;
@@ -6028,7 +6182,7 @@ PZ.Audio = class Audio {
       for (const [t, m] of this.marks) if (!seen.has(t)) { m.remove(); this.marks.delete(t); }
     }
     updateAim(dt) {
-      const g = this.g, t = g.player, W = innerWidth, H = innerHeight;
+      const g = this.g, t = g.player, vs = PZ.viewSize(), W = vs.w, H = vs.h;
       this.drawLock();
       const cx = W / 2, cy = H / 2;
       this.cross.setAttribute('transform', `translate(${cx},${cy})`);
@@ -6067,7 +6221,7 @@ PZ.Audio = class Audio {
       const c = g.tankAimPoint(T), pr = c.clone().project(g.camera);
       if (pr.z > 1) { this.lockG.style.display = 'none'; return; }
       this.lockG.style.display = '';
-      const W = innerWidth, H = innerHeight, x = (pr.x * 0.5 + 0.5) * W, y = (-pr.y * 0.5 + 0.5) * H;
+      const vs = PZ.viewSize(), W = vs.w, H = vs.h, x = (pr.x * 0.5 + 0.5) * W, y = (-pr.y * 0.5 + 0.5) * H;
       const d = c.distanceTo(g.camera.position);
       const r = PZ.clamp((T.model.T.length * 0.55) / d / Math.tan(g.camera.fov * Math.PI / 360) * H / 2, 14, 220);
       const locked = !!g.lockTarget, col = locked ? '#f2d03c' : 'rgba(232,226,207,.7)', L = Math.min(12, r * 0.5);
@@ -6092,6 +6246,235 @@ PZ.Audio = class Audio {
   };
 })();
 </script>
+<script>/* src/touch.js */
+// ===== touch.js — virtual stick, drag-aim, action buttons =====
+'use strict';
+(function () {
+  const $ = PZ.$;
+
+  PZ.Touch = class Touch {
+    constructor(game) {
+      this.g = game;
+      this.joyX = 0; this.joyY = 0; this.joyActive = false;
+      this.joyId = null; this.aimId = null; this.aimLast = null;
+      this.fireHeld = false;
+      this.cruiseHold = 0;
+      this.enabled = false;
+      this.root = $('touch');
+      this.joy = $('joy'); this.knob = $('joyKnob');
+      this.bind();
+    }
+    get playing() { return this.enabled && this.g.state === 'playing'; }
+    setEnabled(on) {
+      this.enabled = !!on;
+      document.documentElement.classList.toggle('touch-ui', this.enabled);
+      this.sync();
+    }
+    sync() {
+      const play = this.playing && this.g.player && this.g.player.alive;
+      if (this.root) this.root.hidden = !play;
+      document.documentElement.classList.toggle('touch-play', !!play);
+      if (!play) this.resetDrive();
+      this.updateButtons();
+      this.g.updateRotateHint && this.g.updateRotateHint();
+    }
+    resetDrive() {
+      this.joyX = 0; this.joyY = 0; this.joyActive = false; this.joyId = null;
+      this.aimId = null; this.aimLast = null; this.cruiseHold = 0;
+      this.fireHeld = false;
+      if (this.knob) this.knob.style.transform = 'translate(-50%, -50%)';
+      if (this.g.player) this.g.player.ctrl.fire = false;
+    }
+    bind() {
+      if (!this.root) return;
+      const joy = this.joy;
+      const onJoy = e => {
+        if (!this.playing) return;
+        e.preventDefault(); e.stopPropagation();
+        this.g.audio.init();
+        this.joyId = e.pointerId;
+        try { joy.setPointerCapture(e.pointerId); } catch (err) { }
+        this.joyActive = true;
+        this.moveJoy(e);
+      };
+      joy.addEventListener('pointerdown', onJoy);
+      joy.addEventListener('pointermove', e => { if (this.joyId === e.pointerId) { e.preventDefault(); this.moveJoy(e); } });
+      const endJoy = e => { if (this.joyId === e.pointerId) this.releaseJoy(); };
+      joy.addEventListener('pointerup', endJoy);
+      joy.addEventListener('pointercancel', endJoy);
+
+      const pad = $('aimPad');
+      pad.addEventListener('pointerdown', e => {
+        if (!this.playing) return;
+        if (e.target.closest && e.target.closest('.tb, #joy, #rotateHint')) return;
+        e.preventDefault();
+        this.g.audio.init();
+        this.aimId = e.pointerId;
+        this.aimLast = { x: e.clientX, y: e.clientY };
+        try { pad.setPointerCapture(e.pointerId); } catch (err) { }
+      });
+      pad.addEventListener('pointermove', e => {
+        if (this.aimId !== e.pointerId || !this.aimLast) return;
+        e.preventDefault();
+        const dx = e.clientX - this.aimLast.x, dy = e.clientY - this.aimLast.y;
+        this.aimLast = { x: e.clientX, y: e.clientY };
+        this.g.applyLook(dx, dy, 1.2);
+      });
+      const endAim = e => { if (this.aimId === e.pointerId) { this.aimId = null; this.aimLast = null; } };
+      pad.addEventListener('pointerup', endAim);
+      pad.addEventListener('pointercancel', endAim);
+
+      const holdFire = (el, down) => {
+        el.addEventListener('pointerdown', e => {
+          if (!this.playing) return;
+          e.preventDefault(); e.stopPropagation();
+          this.g.audio.init();
+          try { el.setPointerCapture(e.pointerId); } catch (err) { }
+          down(true);
+        });
+        const up = e => { e.preventDefault(); down(false); };
+        el.addEventListener('pointerup', up);
+        el.addEventListener('pointercancel', up);
+        el.addEventListener('lostpointercapture', () => down(false));
+      };
+      holdFire($('tbFire'), on => { this.fireHeld = !!on && this.playing; if (this.g.player) this.g.player.ctrl.fire = this.fireHeld; $('tbFire').classList.toggle('held', this.fireHeld); });
+
+      const tap = (id, fn) => {
+        const el = $(id); if (!el) return;
+        el.addEventListener('pointerdown', e => {
+          if (!this.enabled) return;
+          e.preventDefault(); e.stopPropagation();
+          this.g.audio.init();
+          fn();
+        });
+      };
+      tap('tbScope', () => { if (this.g.state === 'playing') this.g.setSniper(!this.g.sniper); this.updateButtons(); });
+      tap('tbAmmo', () => this.cycleAmmo());
+      tap('tbLock', () => { if (this.g.state === 'playing') this.g.toggleLock(); this.updateButtons(); });
+      tap('tbSmoke', () => this.useSmoke());
+      tap('tbRepair', () => this.useRepair());
+      tap('tbPause', () => { if (this.g.state === 'playing') this.g.pause(); else if (this.g.state === 'paused') this.g.resume(); });
+      tap('tbMap', () => { const m = $('bigmap'); if (m) m.hidden = !m.hidden; });
+      tap('tbStop', () => { if (this.g.settings.drive === 'cruise') { this.g.throttleLvl = 0; this.g.audio.ui('click'); } if (this.g.player) this.g.player.ctrl.throttle = 0; });
+      tap('tbZoomIn', () => this.nudgeZoom(1));
+      tap('tbZoomOut', () => this.nudgeZoom(-1));
+
+      const hint = $('rotateHint');
+      if (hint) hint.addEventListener('pointerdown', e => { e.preventDefault(); this.g.rotateDismissed = true; this.g.updateRotateHint(); });
+    }
+    moveJoy(e) {
+      const r = this.joy.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const max = r.width * 0.38;
+      let dx = e.clientX - cx, dy = e.clientY - cy;
+      const len = Math.hypot(dx, dy) || 1;
+      if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+      this.knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      const nx = dx / max, ny = -dy / max;
+      const mag = Math.hypot(nx, ny), dz = 0.16;
+      if (mag < dz) { this.joyX = 0; this.joyY = 0; }
+      else {
+        const s = (mag - dz) / (1 - dz) / mag;
+        this.joyX = nx * s; this.joyY = ny * s;
+      }
+    }
+    releaseJoy() {
+      const g = this.g;
+      if (g.settings.drive === 'cruise') {
+        if (this.joyY > 0.18) g.throttleLvl = this.levelFromY(this.joyY);
+        else if (this.joyY < -0.18) g.throttleLvl = this.levelFromY(this.joyY);
+        // centre / release keeps cruise speed; a near-zero flick while barely moving is treated as stop
+      } else if (g.player) g.player.ctrl.throttle = 0;
+      this.joyX = 0; this.joyY = 0; this.joyActive = false; this.joyId = null;
+      this.knob.style.transform = 'translate(-50%, -50%)';
+    }
+    levelFromY(y) {
+      if (y >= 0.82) return 4;
+      if (y >= 0.55) return 3;
+      if (y >= 0.32) return 2;
+      if (y >= 0.12) return 1;
+      if (y <= -0.7) return -2;
+      if (y <= -0.18) return -1;
+      return 0;
+    }
+    applyDrive(p) {
+      const g = this.g;
+      if (!this.enabled || g.state !== 'playing' || !p) return false;
+      const k = g.keys;
+      const keySteer = (k.KeyA ? 1 : 0) - (k.KeyD ? 1 : 0);
+      const keyThr = g.settings.drive === 'hold' ? ((k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0)) : 0;
+      if (this.joyActive) {
+        p.ctrl.steer = keySteer || -this.joyX;
+        if (g.settings.drive === 'cruise') {
+          if (Math.abs(this.joyY) > 0.18) g.throttleLvl = this.levelFromY(this.joyY);
+          p.ctrl.throttle = PZ.Game.THROTTLE[g.throttleLvl + 2];
+        } else p.ctrl.throttle = keyThr || this.joyY;
+        return true;
+      }
+      if (this.joyX || this.joyY) { this.joyX = 0; this.joyY = 0; }
+      p.ctrl.steer = keySteer;
+      return false;
+    }
+    cycleAmmo() {
+      const p = this.g.player; if (!p || this.g.state !== 'playing') return;
+      const n = p.ammo.length;
+      for (let i = 1; i <= n; i++) {
+        const idx = (p.sel + i) % n;
+        if (p.switchAmmo(idx)) { this.g.audio.ui('click'); break; }
+      }
+      this.updateButtons();
+    }
+    useSmoke() {
+      const p = this.g.player; if (!p || this.g.state !== 'playing') return;
+      if (p.useSmoke()) this.g.hud.msg('Smoke discharged', 'info');
+      this.updateButtons();
+    }
+    useRepair() {
+      const p = this.g.player, g = this.g; if (!p || g.state !== 'playing') return;
+      if (p.fireT > 0) {
+        if (p.useExtinguisher()) g.hud.msg('Fire extinguished', 'info');
+        this.updateButtons();
+        return;
+      }
+      const r = p.useRepair();
+      if (r === true) { g.hud.msg('Field repair — modules fixed, restoring hull', 'pen', 2.5); if (g.audio.ctx) g.audio.clank(g.audio.ctx.currentTime, 0.2, 700); }
+      else if (r === 'none') g.hud.msg('Nothing to repair', 'info', 1.2);
+      else if (r === 'cooldown') g.hud.msg('Crew busy — repair in ' + Math.ceil(p.repairCD) + 's', 'warn', 1.2);
+      else if (r === 'empty') g.hud.msg('No repair kits left', 'warn', 1.4);
+      this.updateButtons();
+    }
+    nudgeZoom(dir) {
+      const g = this.g; if (g.state !== 'playing') return;
+      if (g.sniper) {
+        if (dir > 0) g.zoomIdx = Math.min(2, g.zoomIdx + 1);
+        else { if (g.zoomIdx === 0) g.setSniper(false); else g.zoomIdx--; }
+      } else {
+        if (dir > 0 && g.camDist <= 7.01) { g.setSniper(true); return; }
+        g.camDist = PZ.clamp(g.camDist - dir * 2, 7, 30);
+      }
+    }
+    updateButtons() {
+      if (!this.root || this.root.hidden) return;
+      const g = this.g, p = g.player;
+      const scope = $('tbScope'); if (scope) scope.classList.toggle('on', !!g.sniper);
+      const lock = $('tbLock'); if (lock) lock.classList.toggle('on', !!g.lockTarget);
+      if (p) {
+        const ammo = $('tbAmmo');
+        if (ammo) ammo.textContent = (p.loadedAmmo && p.loadedAmmo.type) || 'AMMO';
+        const rep = $('tbRepair');
+        if (rep) {
+          const fire = p.fireT > 0;
+          rep.textContent = fire ? 'EXTING' : 'REPAIR';
+          rep.classList.toggle('warn', fire);
+          rep.classList.toggle('off', fire ? p.ext <= 0 : p.repairKit <= 0);
+        }
+        const smk = $('tbSmoke');
+        if (smk) smk.classList.toggle('off', p.smokeCharges <= 0);
+      }
+    }
+  };
+})();
+</script>
 <script>/* src/game.js */
 // ===== game.js — hangar, match flow, camera, input =====
 'use strict';
@@ -6102,7 +6485,8 @@ PZ.Audio = class Audio {
   class Game {
     constructor() {
       this.canvas = $('c');
-      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: /shot/.test(location.search) });
+      this.mobileHint = PZ.preferTouchUI();
+      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.mobileHint, powerPreference: 'high-performance', preserveDrawingBuffer: /shot/.test(location.search) });
       this.renderer.outputEncoding = THREE.sRGBEncoding;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.0;
@@ -6122,7 +6506,10 @@ PZ.Audio = class Audio {
       this.enemyFire = true;
       this.resize();
       addEventListener('resize', () => this.resize());
+      addEventListener('orientationchange', () => setTimeout(() => this.resize(), 120));
+      if (window.visualViewport) visualViewport.addEventListener('resize', () => this.resize());
       this.bindInput();
+      this.bindTouch();
       this.bindMenu();
       this.buildHangar();
       this.clock = new THREE.Clock();
@@ -6131,18 +6518,54 @@ PZ.Audio = class Audio {
     }
     // ------------------------------------------------------------ settings
     loadSettings() {
-      const def = { map: 'valley', team: 'blue', mode: 'frontline', size: '7', difficulty: 'regular', sides: 'historical', time: 'auto', quality: 'high', sens: 1, vol: 0.7, tank: 'pz4h', drive: 'cruise' };
-      try { return Object.assign(def, JSON.parse(localStorage.getItem('pzf.settings') || '{}')); } catch (e) { return def; }
+      const mobile = PZ.preferTouchUI();
+      const def = { map: 'valley', team: 'blue', mode: 'frontline', size: '7', difficulty: 'regular', sides: 'historical', time: 'auto', quality: mobile ? 'med' : 'high', sens: 1, vol: 0.7, tank: 'pz4h', drive: 'cruise', touch: 'auto' };
+      try {
+        const raw = localStorage.getItem('pzf.settings');
+        const saved = JSON.parse(raw || '{}');
+        if (mobile && !raw) saved.quality = 'med';
+        return Object.assign(def, saved);
+      } catch (e) { return def; }
     }
     saveSettings() { try { localStorage.setItem('pzf.settings', JSON.stringify(this.settings)); } catch (e) { } }
     resize() {
+      const { w, h } = PZ.viewSize();
       const q = this.settings.quality;
-      const pr = q === 'high' ? Math.min(devicePixelRatio, 1.5) : q === 'med' ? Math.min(devicePixelRatio, 1) : 0.75;
+      const mobile = this.mobileRender;
+      const cap = mobile ? 1.5 : (q === 'high' ? 1.5 : q === 'med' ? 1 : 0.75);
+      const pr = q === 'high' ? Math.min(devicePixelRatio, cap) : q === 'med' ? Math.min(devicePixelRatio, mobile ? 1.25 : 1) : Math.min(devicePixelRatio, 0.75);
       this.renderer.setPixelRatio(pr);
-      this.renderer.setSize(innerWidth, innerHeight, false);
-      this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
-      if (this.hcam) { this.hcam.aspect = innerWidth / innerHeight; this.hcam.updateProjectionMatrix(); }
+      this.renderer.setSize(w, h, false);
+      this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+      if (this.hcam) { this.hcam.aspect = w / h; this.hcam.updateProjectionMatrix(); }
       if (this.hud) { this.hud.lastSight = null; if (this.player) this.hud.buildSight(this.player.spec.nation); }
+      this.updateRotateHint();
+      if (this.touch) this.touch.sync();
+    }
+    get mobileRender() { return !!(this.touchUI || this.mobileHint); }
+    get touchUI() {
+      const t = (this.settings && this.settings.touch) || 'auto';
+      if (t === 'on') return true;
+      if (t === 'off') return false;
+      return PZ.preferTouchUI();
+    }
+    applyLook(dx, dy, mul = 1) {
+      const k = 0.0022 * this.settings.sens * (this.sniper ? this.camera.fov / 55 : 1) * mul;
+      this.camYaw -= dx * k;
+      this.camPitch = PZ.clamp(this.camPitch + dy * k, this.sniper ? -0.45 : -0.6, this.sniper ? 0.4 : 1.25);
+    }
+    updateRotateHint() {
+      const el = $('rotateHint'); if (!el) return;
+      const { w, h } = PZ.viewSize();
+      const show = this.touchUI && this.state === 'playing' && h > w && !this.rotateDismissed;
+      el.hidden = !show;
+    }
+    syncChrome() {
+      const menu = this.state === 'menu' || this.state === 'boot';
+      document.documentElement.classList.toggle('menu-open', menu);
+      document.documentElement.classList.toggle('in-battle', this.state === 'playing' || this.state === 'paused' || this.state === 'respawn' || this.state === 'results');
+      if (this.touch) this.touch.setEnabled(this.touchUI);
+      this.updateRotateHint();
     }
 
     // ------------------------------------------------------------ hangar
@@ -6152,7 +6575,7 @@ PZ.Audio = class Audio {
       s.fog = new THREE.Fog(0x1a1b17, 30, 70);
       this.hcam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 200);
       s.add(new THREE.HemisphereLight(0xc8d0d8, 0x2a2620, 0.55));
-      const key = new THREE.DirectionalLight(0xfff0dc, 2.4); key.position.set(-8, 14, 9); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+      const key = new THREE.DirectionalLight(0xfff0dc, 2.4); key.position.set(-8, 14, 9); key.castShadow = true; key.shadow.mapSize.set(this.mobileHint ? 1024 : 2048, this.mobileHint ? 1024 : 2048);
       Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 60 }); key.shadow.bias = -0.0005; s.add(key);
       const rim = new THREE.DirectionalLight(0x9fb8d8, 1.3); rim.position.set(10, 6, -12); s.add(rim);
       const fill = new THREE.PointLight(0xffc888, 1.2, 30); fill.position.set(6, 3, 8); s.add(fill);
@@ -6183,6 +6606,7 @@ PZ.Audio = class Audio {
       this.selectTank(this.settings.tank);
       this.renderMapCard();
       this.audio.stopEngine();
+      this.syncChrome();
     }
     renderRoster() {
       const box = $('roster'); box.innerHTML = '';
@@ -6251,7 +6675,7 @@ PZ.Audio = class Audio {
     bindMenu() {
       document.querySelectorAll('.mode').forEach(b => b.onclick = () => { this.audio.init(); this.audio.ui('click'); this.settings.mode = b.dataset.mode; this.saveSettings(); this.syncMenu(); });
       document.querySelectorAll('.seg').forEach(seg => {
-        seg.querySelectorAll('button').forEach(b => b.onclick = () => { this.audio.init(); this.audio.ui('click'); this.settings[seg.dataset.opt] = b.dataset.v; this.saveSettings(); if (seg.dataset.opt === 'team' || seg.dataset.opt === 'sides') this.onTeamPicked(); this.syncMenu(); if (seg.dataset.opt === 'quality') this.resize(); });
+        seg.querySelectorAll('button').forEach(b => b.onclick = () => { this.audio.init(); this.audio.ui('click'); this.settings[seg.dataset.opt] = b.dataset.v; this.saveSettings(); if (seg.dataset.opt === 'team' || seg.dataset.opt === 'sides') this.onTeamPicked(); this.syncMenu(); if (seg.dataset.opt === 'quality') this.resize(); if (seg.dataset.opt === 'touch') this.syncChrome(); });
       });
       $('sens').oninput = e => { this.settings.sens = +e.target.value; this.saveSettings(); };
       $('vol').oninput = e => { this.settings.vol = +e.target.value; this.audio.setVolume(this.settings.vol); this.saveSettings(); };
@@ -6269,7 +6693,7 @@ PZ.Audio = class Audio {
       $('rgClear').onclick = () => this.rangeClear();
       $('rgInf').onchange = e => this.mods.infiniteAmmo = e.target.checked;
       $('rgFast').onchange = e => this.mods.fastReload = e.target.checked;
-      for (const id of ['rgTank', 'rgDist', 'rgAng', 'rgTur', 'rgSpawn', 'rgClear', 'rgInf', 'rgFast', 'rgMove']) $(id).addEventListener('mousedown', e => e.stopPropagation());
+      for (const id of ['rgTank', 'rgDist', 'rgAng', 'rgTur', 'rgSpawn', 'rgClear', 'rgInf', 'rgFast', 'rgMove']) { $(id).addEventListener('mousedown', e => e.stopPropagation()); $(id).addEventListener('pointerdown', e => e.stopPropagation()); }
       this.syncMenu();
     }
     onTeamPicked() {
@@ -6412,10 +6836,12 @@ PZ.Audio = class Audio {
       this.sniper = false; this.setSniper(false);
       this.camYaw = this.player.yaw; this.camPitch = 0.12;
       this.audio.stopEngine(); this.audio.startEngine(pspec.hp);
-      $('clickToPlay').hidden = false;
+      $('clickToPlay').hidden = this.touchUI;
       const MP = this.world.map;
       this.hud.big(MP.name, (S.mode === 'frontline' ? 'Capture and hold ' + this.world.villages.map(v => v.name).join(' · ') : S.mode === 'survival' ? 'Last Stand — hold ' + this.world.villages[1].name : 'Proving Ground') + ' — ' + MP.year, 4);
-      this.requestLock();
+      this.syncChrome();
+      if (!this.touchUI) this.requestLock();
+      else this.audio.init();
     }
     poolFor(side, br, spread = 1) {
       let list = PZ.TANKS.filter(t => (this.settings.sides !== 'historical' || t.side === side) && Math.abs(t.br - br) <= spread);
@@ -6560,8 +6986,19 @@ PZ.Audio = class Audio {
     }
 
     // ------------------------------------------------------------ input
-    requestLock() { try { const r = this.canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
+    requestLock() { if (this.touchUI) return; try { const r = this.canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
     get locked() { return document.pointerLockElement === this.canvas; }
+    bindTouch() {
+      this.touch = new PZ.Touch(this);
+      const unlock = () => { this.audio.init(); };
+      addEventListener('touchstart', unlock, { passive: true });
+      addEventListener('pointerdown', unlock, { passive: true });
+      document.addEventListener('touchmove', e => {
+        if ((this.state === 'playing' || this.state === 'paused') && this.touchUI) e.preventDefault();
+      }, { passive: false });
+      document.addEventListener('gesturestart', e => { if (this.touchUI) e.preventDefault(); });
+      this.syncChrome();
+    }
     bindInput() {
       addEventListener('keydown', e => {
         if (e.code === 'Tab') e.preventDefault();
@@ -6593,17 +7030,16 @@ PZ.Audio = class Audio {
       this.canvas.addEventListener('mousedown', e => {
         if (this.state !== 'playing') return;
         this.audio.init();
+        if (this.touchUI) return;
         if (!this.locked) { this.requestLock(); return; }
         if (e.button === 0 && this.player) this.player.ctrl.fire = true;
         if (e.button === 2) this.setSniper(!this.sniper);
       });
-      addEventListener('mouseup', e => { if (e.button === 0 && this.player) this.player.ctrl.fire = false; });
+      addEventListener('mouseup', e => { if (e.button === 0 && this.player && !this.touchUI) this.player.ctrl.fire = false; });
       addEventListener('contextmenu', e => e.preventDefault());
       addEventListener('mousemove', e => {
-        if (this.state !== 'playing' || !this.locked) return;
-        const k = 0.0022 * this.settings.sens * (this.sniper ? this.camera.fov / 55 : 1);
-        this.camYaw -= e.movementX * k;
-        this.camPitch = PZ.clamp(this.camPitch + e.movementY * k, this.sniper ? -0.45 : -0.6, this.sniper ? 0.4 : 1.25);
+        if (this.state !== 'playing' || this.touchUI || !this.locked) return;
+        this.applyLook(e.movementX, e.movementY);
       });
       addEventListener('wheel', e => {
         if (this.state !== 'playing') return;
@@ -6617,6 +7053,7 @@ PZ.Audio = class Audio {
         }
       }, { passive: true });
       document.addEventListener('pointerlockchange', () => {
+        if (this.touchUI) { $('clickToPlay').hidden = true; return; }
         if (this.state === 'playing' && !this.locked) { this.pause(); }
         $('clickToPlay').hidden = this.locked || this.state !== 'playing';
       });
@@ -6632,6 +7069,7 @@ PZ.Audio = class Audio {
       h.innerHTML = this.helpText();
     }
     helpText() {
+      if (this.touchUI) return `<b>Left stick</b> drive and steer · <b>STOP</b> halt · <b>Right drag</b> aim<br><b>FIRE</b> shoot · <b>SCOPE</b> gunner sight · <b>AMMO</b> cycle shells<br><b>LOCK</b> target · <b>SMOKE</b> / <b>REPAIR</b> · <b>MAP</b> · <b>II</b> pause<br><span style="opacity:.7">Angle your hull ~30° to make plates thicker and bounce shells.</span>`;
       return `${this.settings.drive === 'cruise' ? '<b>W S</b> throttle up / down (holds speed) · <b>X</b> stop' : '<b>W S</b> hold to drive'} · <b>A D</b> steer<br><b>Mouse</b> aim · <b>LMB / Space</b> fire<br><b>RMB / Shift / wheel</b> gunner sight<br><b>C</b> hold — free look · <b>E</b> lock target<br><b>1 2 3</b> ammunition<br><b>R</b> repair · <b>F</b> extinguish · <b>G</b> smoke<br><b>M</b> map · <b>Tab</b> scores · <b>Esc</b> pause<br><span style="opacity:.7">Angle your hull ~30° to make<br>plates thicker and bounce shells.</span>`;
     }
     setSniper(on) {
@@ -6648,11 +7086,13 @@ PZ.Audio = class Audio {
       $('pauseHelp').innerHTML = this.helpText();
       $('pauseSub').textContent = this.mode === 'frontline' ? `Tickets ${Math.ceil(this.tickets[0])} : ${Math.ceil(this.tickets[1])}` : this.mode === 'survival' ? `Wave ${this.waves.n}` : 'Proving ground';
       this.audio.updateEngine(0, 0, 0, false);
+      this.syncChrome();
     }
     resume() {
       $('pause').hidden = true;
       this.state = 'playing';
       this.clock.getDelta();
+      this.syncChrome();
       this.requestLock();
     }
     leaveMatch() {
@@ -6723,6 +7163,7 @@ PZ.Audio = class Audio {
       this.camYaw = this.player.yaw;
       this.audio.stopEngine(); this.audio.startEngine(spec.hp);
       this.state = 'playing';
+      this.syncChrome();
       this.requestLock();
       void old;
     }
@@ -6757,6 +7198,7 @@ PZ.Audio = class Audio {
       this.state = 'respawn';
       document.exitPointerLock && document.exitPointerLock();
       $('respawn').hidden = false;
+      this.syncChrome();
       $('rspTitle').textContent = 'Vehicle lost';
       this.respawnWait = 6;
       this.respawnPick = this.respawnPick || this.player.spec.id;
@@ -6775,6 +7217,7 @@ PZ.Audio = class Audio {
       this.over = true;
       this.state = 'results';
       document.exitPointerLock && document.exitPointerLock();
+      this.syncChrome();
       $('respawn').hidden = true;
       $('results').hidden = false;
       $('resTitle').textContent = title; $('resTitle').style.color = win ? 'var(--brass2)' : '#ff8a7a';
@@ -6891,15 +7334,25 @@ PZ.Audio = class Audio {
       // player controls
       if (p && p.alive && this.state === 'playing') {
         const k = this.keys;
-        if (this.settings.drive === 'cruise') {
-          // holding W/S keeps stepping the throttle
+        const touchDrive = this.touch && this.touch.applyDrive(p);
+        if (!touchDrive) {
+          if (this.settings.drive === 'cruise') {
+            // holding W/S keeps stepping the throttle
+            for (const [key, dir] of [['KeyW', 1], ['KeyS', -1]]) {
+              if (k[key]) { this.holdT[key] = (this.holdT[key] || 0) + dt; if (this.holdT[key] > 0.45) { this.holdT[key] -= 0.22; this.shiftThrottle(dir); } }
+              else this.holdT[key] = 0;
+            }
+            p.ctrl.throttle = Game.THROTTLE[this.throttleLvl + 2];
+          } else p.ctrl.throttle = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0);
+          p.ctrl.steer = (k.KeyA ? 1 : 0) - (k.KeyD ? 1 : 0);
+        } else if (this.settings.drive === 'cruise' && (k.KeyW || k.KeyS || k.KeyX)) {
           for (const [key, dir] of [['KeyW', 1], ['KeyS', -1]]) {
             if (k[key]) { this.holdT[key] = (this.holdT[key] || 0) + dt; if (this.holdT[key] > 0.45) { this.holdT[key] -= 0.22; this.shiftThrottle(dir); } }
             else this.holdT[key] = 0;
           }
           p.ctrl.throttle = Game.THROTTLE[this.throttleLvl + 2];
-        } else p.ctrl.throttle = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0);
-        p.ctrl.steer = (k.KeyA ? 1 : 0) - (k.KeyD ? 1 : 0);
+        }
+        if (this.touch && this.touch.fireHeld) p.ctrl.fire = true;
         p.ctrl.holdTurret = !!k.KeyC;
         if (p.spec.casemate && !p.ctrl.steer && !p.ctrl.holdTurret && Math.abs(p.aimYawErr || 0) > p.spec.gunYaw * D * 0.92 && Math.abs(p.speed) < 2) p.ctrl.steer = Math.sign(p.aimYawErr) * 0.7;
       } else if (p) { p.ctrl.throttle = 0; p.ctrl.steer = 0; p.ctrl.fire = false; }
@@ -7043,7 +7496,7 @@ PZ.Audio = class Audio {
     tankAimPoint(t) { return t.model.body.localToWorld(new THREE.Vector3(0, t.model.T.deckY * 0.72, 0)); }
     // nearest spotted enemy to the screen centre within radiusPx
     screenTarget(radiusPx, needLos) {
-      const p = this.player, cam = this.camera, W = innerWidth, H = innerHeight;
+      const p = this.player, cam = this.camera, vs = PZ.viewSize(), W = vs.w, H = vs.h;
       let best = null, bd = radiusPx;
       for (const t of this.tanks) {
         if (!t.alive || t.team === p.team || this.spottedFor(p.team, t) <= 0) continue;
@@ -7158,6 +7611,7 @@ PZ.Audio = class Audio {
         }
       }
       if (this.hud) this.hud.update(dt);
+      if (this.touch) this.touch.updateButtons();
       this.renderer.render(this.scene, this.camera);
     }
   }
@@ -7172,7 +7626,7 @@ PZ.Audio = class Audio {
         g.showMenu();
         const q = new URLSearchParams(location.search);
         if (q.get('auto')) { // test hook: ?auto=frontline&tank=tiger1
-          g.settings.mode = q.get('auto'); if (q.get('tank')) g.settings.tank = q.get('tank'); if (q.get('quality')) g.settings.quality = q.get('quality'); if (q.get('time')) g.settings.time = q.get('time'); if (q.get('diff')) g.settings.difficulty = q.get('diff'); if (q.get('map')) g.settings.map = q.get('map');
+          g.settings.mode = q.get('auto'); if (q.get('tank')) g.settings.tank = q.get('tank'); if (q.get('quality')) g.settings.quality = q.get('quality'); if (q.get('time')) g.settings.time = q.get('time'); if (q.get('diff')) g.settings.difficulty = q.get('diff'); if (q.get('map')) g.settings.map = q.get('map'); if (q.get('touch')) g.settings.touch = q.get('touch') === '0' || q.get('touch') === 'off' ? 'off' : 'on'; if (q.get('drive')) g.settings.drive = q.get('drive');
           g.startMatch();
         }
         window.__ready = true;
